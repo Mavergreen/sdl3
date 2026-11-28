@@ -1,10 +1,9 @@
 #!/bin/sh
-# platform: host-agnostic -- runs Shipyard's checked family conventions with the pending registry row
+# platform: host-agnostic -- runs Shipyard's checked family conventions
 set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 MAVERICKS_ROOT="$ROOT"; export MAVERICKS_ROOT
 . "$ROOT/build/msc.sh"
-MAVERGREEN_PRODUCT_NAMES="$ROOT/tests/fixtures/product-names"; export MAVERGREEN_PRODUCT_NAMES
 GITHUB_REPOSITORY=Mavergreen/sdl3; export GITHUB_REPOSITORY
 cd "$ROOT"
 [ -f .github/workflows/release.yml ] || { echo "FAIL: no release workflow to check" >&2; exit 1; }

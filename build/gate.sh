@@ -1,5 +1,5 @@
 #!/bin/sh
-# platform: macOS-only -- validates the built SDL3 Mach-O against the Mavericks contract
+# platform: host-agnostic -- validates the built SDL3 Mach-O with clang22's llvm tools
 set -eu
 PREFIX=${1:?usage: gate.sh PREFIX}
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
