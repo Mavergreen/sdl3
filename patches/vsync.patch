@@ -1,0 +1,33 @@
+--- a/src/video/cocoa/SDL_cocoaopengl.m
++++ b/src/video/cocoa/SDL_cocoaopengl.m
+@@ -462,6 +462,15 @@
+         if (nscontext == nil) {
+             result = SDL_SetError("No current OpenGL context");
+         } else {
++            /* Mavergreen: while the window is on screen, vsync is the driver's
++               hardware swap interval, a flip locked to the vblank. Waiting on
++               the CVDisplayLink and then flushing flips a few milliseconds after
++               the vblank, because the waiting thread wakes late, and that tears
++               on some drivers (the NVIDIA web driver on 10.9). Hardware has no
++               late-swap tearing, so a negative interval asks for plain vsync.
++               After Wowfunhappy's SDL2 fix (github.com/Wowfunhappy/SDL 63e85772). */
++            GLint value = interval < 0 ? 1 : interval;
++            [nscontext setValues:&value forParameter:NSOpenGLCPSwapInterval];
+             SDL_LockMutex(nscontext->swapIntervalMutex);
+             SDL_SetAtomicInt(&nscontext->swapIntervalsPassed, 0);
+             SDL_SetAtomicInt(&nscontext->swapIntervalSetting, interval);
+@@ -492,8 +501,13 @@
+         SDL3OpenGLContext *nscontext = (__bridge SDL3OpenGLContext *)SDL_GL_GetCurrentContext();
+         SDL_CocoaVideoData *videodata = (__bridge SDL_CocoaVideoData *)_this->internal;
+         const int setting = SDL_GetAtomicInt(&nscontext->swapIntervalSetting);
++        /* Mavergreen: on screen, flushBuffer waits for the vblank itself (see
++           Cocoa_GL_SetSwapInterval). Minimized, hidden or covered, the driver
++           stops waiting and the loop would spin, so the display link paces it. */
++        NSWindow *nswindow = ((__bridge SDL_CocoaWindowData *)window->internal).nswindow;
++        const bool onscreen = nswindow && ([nswindow occlusionState] & NSWindowOcclusionStateVisible);
+ 
+-        if (setting == 0) {
++        if (setting == 0 || onscreen) {
+             // nothing to do if vsync is disabled, don't even lock
+         } else if (setting < 0) { // late swap tearing
+             SDL_LockMutex(nscontext->swapIntervalMutex);

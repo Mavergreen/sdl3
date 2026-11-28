@@ -6,6 +6,7 @@ export MAVERICKS_ROOT
 . "$SHIPYARD/lib.sh"
 
 SDL3_INSTALL_NAME=/usr/local/mavergreen/sdl3/lib/libSDL3.0.dylib
+SDL2_INSTALL_NAME=/usr/local/mavergreen/sdl3/lib/libSDL2-2.0.0.dylib
 
 sdl_mode() {
   case "${SDL_MODE:-}" in

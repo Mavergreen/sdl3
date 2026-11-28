@@ -1,5 +1,5 @@
 #!/bin/sh
-# platform: host-agnostic -- cross-builds SDL3 for x86_64 Mac OS X 10.9 with the pinned toolchain and SDK
+# platform: host-agnostic -- cross-builds SDL3, and sdl2-compat over it, for x86_64 Mac OS X 10.9 with the pinned toolchain and SDK
 set -eu
 MAVERICKS_ROOT="${MAVERICKS_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"; export MAVERICKS_ROOT
 . "$MAVERICKS_ROOT/build/lib.sh"
@@ -40,6 +40,50 @@ LINK="--ld-path=$CLANG22/bin/ld64.lld -L$CLANG22/lib -Wl,-hidden-lrecaulk -lobjc
 "$SC" --build "$BUILD" -- -j"$(sysctl -n hw.ncpu 2>/dev/null || echo 2)" >&2
 "$SC" --install "$BUILD" >&2
 "$CLANG22/bin/llvm-install-name-tool" -id "$SDL3_INSTALL_NAME" "$OUT/lib/libSDL3.0.dylib"
+# spec: INGREDIENTS.md "Link notes" -- sdl2-compat is built against this SDL3 and installed beside it
+S2C="$(sh "$MAVERICKS_ROOT/build/fetch-sdl2-compat.sh")"
+sh "$SHIPYARD/apply_patches.sh" "$S2C" "$MAVERICKS_ROOT/patches-sdl2-compat" >&2
+B2C="$ROOT/build-sdl2-compat"
+rm -rf "$B2C"
+"$SC" -S "$S2C" -B "$B2C" -G Ninja \
+  -DCMAKE_TOOLCHAIN_FILE="$SY/MavericksToolchain.cmake" \
+  -DMavericksShipyard_DIR="$SY" \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_INSTALL_PREFIX="$OUT" \
+  -DCMAKE_PREFIX_PATH="$OUT" \
+  -DCMAKE_OSX_ARCHITECTURES=x86_64 \
+  -DCMAKE_OSX_DEPLOYMENT_TARGET=10.9 \
+  -DCMAKE_OSX_SYSROOT="$SDK" \
+  -DCMAKE_C_COMPILER="$CLANG22/bin/clang" \
+  -DCMAKE_C_COMPILER_TARGET=x86_64-apple-macos10.9 \
+  -DCMAKE_OBJC_COMPILER="$CLANG22/bin/clang" \
+  -DCMAKE_OBJC_COMPILER_TARGET=x86_64-apple-macos10.9 \
+  -DCMAKE_C_FLAGS="$COMMON" \
+  -DCMAKE_OBJC_FLAGS="$COMMON" \
+  -DCMAKE_SHARED_LINKER_FLAGS="$LINK" \
+  -DSDL2COMPAT_TESTS=OFF -DSDL2COMPAT_STATIC=OFF -DSDL2COMPAT_X11=OFF >&2
+"$SC" --build "$B2C" >&2
+"$SC" --install "$B2C" >&2
+"$CLANG22/bin/llvm-install-name-tool" -id "$SDL2_INSTALL_NAME" "$OUT/lib/libSDL2-2.0.0.dylib"
+# spec: INGREDIENTS.md "Link notes" -- relocatable SDL2 metadata, and no static libraries
+rm -f "$OUT/lib/libSDL2main.a" "$OUT/lib/libSDL2_test.a" \
+  "$OUT"/lib/cmake/SDL2/SDL2mainTargets*.cmake "$OUT"/lib/cmake/SDL2/SDL2_testTargets*.cmake
+PC="$OUT/lib/pkgconfig/sdl2-compat.pc"
+sed -e 's|^prefix=.*|prefix=${pcfiledir}/../..|' -e 's|^libdir=.*|libdir=${prefix}/lib|' \
+  -e 's|^includedir=.*|includedir=${prefix}/include|' -e 's| -lSDL2main||' "$PC" > "$PC.new"
+mv "$PC.new" "$PC"
+ln -sf sdl2-compat.pc "$OUT/lib/pkgconfig/sdl2.pc"
+CFG="$OUT/bin/sdl2-config"
+awk '/^prefix=/ {
+  print "self=$0"
+  print "while [ -h \"$self\" ]; do l=$(readlink \"$self\"); case $l in /*) self=$l ;; *) self=$(dirname \"$self\")/$l ;; esac; done"
+  print "prefix=$(cd \"$(dirname \"$self\")/..\" && pwd)"; next }
+  /^libdir=/ { print "libdir=${prefix}/lib"; next }
+  /^includedir=/ { print "includedir=${prefix}/include"; next }
+  { sub(/ -lSDL2main/, ""); print }' "$CFG" > "$CFG.new"
+mv "$CFG.new" "$CFG"
+chmod 755 "$CFG"
+! grep -rIl "$OUT" "$OUT" || { echo "build: an installed text file names the build prefix" >&2; exit 1; }
 sh "$MAVERICKS_ROOT/build/build-tools.sh" "$BUILD" build > "$OUT/build-tools.txt"
 sh "$MAVERICKS_ROOT/build/gate.sh" "$OUT" >&2
 printf '%s\n' "$OUT"

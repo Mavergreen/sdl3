@@ -149,7 +149,7 @@ jobs:
         run: |
           set -eu
           sh tests/smoke/build.sh "$PREFIX" "$RUNNER_TEMP/smoke/sdl3-mavericks-smoke"
-          tar -cf "$RUNNER_TEMP/sdl3-smoke.tar" -C "$RUNNER_TEMP/smoke" sdl3-mavericks-smoke
+          tar -cf "$RUNNER_TEMP/sdl3-smoke.tar" -C "$RUNNER_TEMP/smoke" sdl3-mavericks-smoke sdl2-mavericks-smoke
       - uses: actions/upload-artifact@v7
         with:
           name: sdl3
@@ -202,7 +202,7 @@ jobs:
             if pkgutil --pkg-info dev.mavergreen.sdl3 >/dev/null 2>&1; then sudo pkgutil --forget dev.mavergreen.sdl3; fi
             sudo installer -pkg "dist/sdl3-$SDL3_FULL_VERSION.pkg" -target /
             /usr/local/bin/mavergreen check
-            chmod +x smoke/sdl3-mavericks-smoke
+            chmod +x smoke/sdl3-mavericks-smoke smoke/sdl2-mavericks-smoke
             sh tests/on-target.sh "$SDL3_FULL_VERSION" smoke/sdl3-mavericks-smoke
             sh build/launch-updater.sh
 

@@ -1,0 +1,1 @@
+SDL2 programs now run on Mavericks through sdl2-compat, which this package installs beside SDL3.

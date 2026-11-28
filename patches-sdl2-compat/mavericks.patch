@@ -1,0 +1,33 @@
+--- a/src/sdl2_compat.c
++++ b/src/sdl2_compat.c
+@@ -395,6 +395,7 @@
+     #define CloseSDL3Library() { if (Loaded_SDL3) { FreeLibrary(Loaded_SDL3); Loaded_SDL3 = NULL; } }
+ #elif defined(__APPLE__)
+     #include <dlfcn.h>
++    #include <string.h> /* strrchr() */
+     #include <pwd.h>
+     #include <unistd.h>
+     #define SDL3_LIBNAME "libSDL3.dylib"
+@@ -415,6 +416,22 @@
+         };
+ 
+         int i;
++        /* Mavergreen: the SDL3 beside this library first. Mac OS X 10.9's dlopen
++           does not expand @loader_path, so the first entry below never matches
++           there; dladdr names this library's own path on every release. */
++        Dl_info self;
++        if (dladdr((const void *) LoadSDL3Library, &self) && self.dli_fname) {
++            char beside[1024];
++            const char *slash = strrchr(self.dli_fname, '/');
++            const int dirlen = slash ? (int) (slash - self.dli_fname) : 0;
++            const int rc = snprintf(beside, sizeof (beside), "%.*s/libSDL3.0.dylib", dirlen, self.dli_fname);
++            if (slash && (rc > 0) && (rc < (int) sizeof(beside))) {
++                Loaded_SDL3 = dlopen(beside, RTLD_LOCAL|RTLD_NOW);
++                if (Loaded_SDL3) {
++                    return true;
++                }
++            }
++        }
+         for (i = 0; i < (int) SDL_arraysize(dylib_locations); i++) {
+             const char *location = dylib_locations[i];
+             if (location) {

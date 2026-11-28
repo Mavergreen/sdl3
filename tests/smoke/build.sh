@@ -1,5 +1,6 @@
 #!/bin/sh
-# platform: host-agnostic -- cross-compiles the on-target SDL3 smoke program for x86_64 Mavericks
+# platform: host-agnostic -- cross-compiles the on-target SDL3 smoke program, and its SDL2 sibling
+#   (sdl2-mavericks-smoke, beside OUT), for x86_64 Mavericks
 set -eu
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
@@ -15,3 +16,6 @@ mkdir -p "$(dirname "$OUT")"
 "$CLANG22/bin/clang" --no-default-config --target=x86_64-apple-macos10.9 -mmacosx-version-min=10.9 \
   -isysroot "$SDK" --ld-path="$CLANG22/bin/ld64.lld" -I "$PREFIX/include" \
   -o "$OUT" "$HERE/sdl3-smoke.c" "$PREFIX/lib/libSDL3.0.dylib" -lobjc
+"$CLANG22/bin/clang" --no-default-config --target=x86_64-apple-macos10.9 -mmacosx-version-min=10.9 \
+  -isysroot "$SDK" --ld-path="$CLANG22/bin/ld64.lld" -I "$PREFIX/include/SDL2" -D_THREAD_SAFE \
+  -o "$(dirname "$OUT")/sdl2-mavericks-smoke" "$HERE/sdl2-smoke.c" "$PREFIX/lib/libSDL2-2.0.0.dylib"

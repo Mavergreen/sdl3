@@ -16,6 +16,8 @@ MAVERICKS_ROOT=$REPO; export MAVERICKS_ROOT
 [ -f "$PREFIX/include/SDL3/SDL.h" ] || { echo "build-pkg: no SDL3 headers under $PREFIX; run build/build.sh" >&2; exit 1; }
 [ -f "$PREFIX/lib/cmake/SDL3/SDL3Config.cmake" ] || { echo "build-pkg: no SDL3 CMake metadata under $PREFIX" >&2; exit 1; }
 [ -f "$PREFIX/lib/pkgconfig/sdl3.pc" ] || { echo "build-pkg: no SDL3 pkg-config metadata under $PREFIX" >&2; exit 1; }
+[ -f "$PREFIX/lib/libSDL2-2.0.0.dylib" ] || { echo "build-pkg: no sdl2-compat under $PREFIX; run build/build.sh" >&2; exit 1; }
+[ -x "$PREFIX/bin/sdl2-config" ] || { echo "build-pkg: no sdl2-config under $PREFIX" >&2; exit 1; }
 [ -f "$PREFIX/share/licenses/SDL3/LICENSE.txt" ] || { echo "build-pkg: no SDL3 license under $PREFIX" >&2; exit 1; }
 [ -d "$APP" ] || { echo "build-pkg: $APP does not exist -- run build/build-updater.sh" >&2; exit 1; }
 [ -x "$APP/Contents/MacOS/sdl3-updater" ] || { echo "build-pkg: $APP has no executable Contents/MacOS/sdl3-updater" >&2; exit 1; }
@@ -29,10 +31,14 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/sdl3-pkg.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 SA=$work/standalone
 T=$SA/usr/local/mavergreen/sdl3
-install -d "$T/lib" "$T/include" "$T/share/doc/sdl3"
+install -d "$T/bin" "$T/lib" "$T/include" "$T/share/doc/sdl3"
+cp "$PREFIX/bin/sdl2-config" "$T/bin/"
 cp -R "$PREFIX/lib/." "$T/lib/"
 cp -R "$PREFIX/include/." "$T/include/"
 cp "$PREFIX/share/licenses/SDL3/LICENSE.txt" "$T/share/doc/sdl3/LICENSE.txt"
+cp "$PREFIX/share/licenses/sdl2-compat/LICENSE.txt" "$T/share/doc/sdl3/LICENSE-sdl2-compat.txt"
+install -d "$T/share/aclocal"
+cp "$PREFIX/share/aclocal/sdl2.m4" "$T/share/aclocal/"
 cp "$REPO/README.md" "$T/share/doc/sdl3/"
 find "$SA" -name '._*' -delete
 mkdir -p "$OUTDIR"

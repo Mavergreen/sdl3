@@ -25,5 +25,12 @@ notes = " ".join(rules[0].get("prBodyNotes", []))
 assert "components/sdl/sha256" in notes and "pins-bot.yml" in notes
 cm = [m for m in cfg["customManagers"] if m.get("depNameTemplate") == "Mavergreen/clang-22"]
 assert len(cm) == 1 and cm[0]["managerFilePatterns"] == ["/^components/clang22/version$/"]
+sm = [m for m in cfg["customManagers"] if m.get("depNameTemplate") == "libsdl-org/sdl2-compat"]
+assert len(sm) == 1 and sm[0]["managerFilePatterns"] == ["/^components/sdl2-compat/version$/"]
+crx = re.compile(sm[0]["extractVersionTemplate"].replace("(?<", "(?P<"))
+assert crx.match("release-2.32.74").group("version") == "2.32.74"
+assert not crx.match("prerelease-2.33.0")
+crules = [r for r in cfg["packageRules"] if "libsdl-org/sdl2-compat" in r.get("matchDepNames", [])]
+assert len(crules) == 1 and "components/sdl2-compat/sha256" in " ".join(crules[0]["prBodyNotes"])
 print("renovate OK")
 PYEOF

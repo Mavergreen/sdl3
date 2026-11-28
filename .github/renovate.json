@@ -1,32 +1,70 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>Mavergreen/shipyard"],
+  "extends": [
+    "github>Mavergreen/shipyard"
+  ],
   "customManagers": [
     {
       "customType": "regex",
       "description": "SDL stable release tags only. Renovate moves UPSTREAM_VERSION; the pins bot writes the matching release asset SHA-256.",
-      "managerFilePatterns": ["/^UPSTREAM_VERSION$/"],
-      "matchStrings": ["^(?<currentValue>\\S+)\\s*$"],
+      "managerFilePatterns": [
+        "/^UPSTREAM_VERSION$/"
+      ],
+      "matchStrings": [
+        "^(?<currentValue>\\S+)\\s*$"
+      ],
       "depNameTemplate": "libsdl-org/SDL",
       "datasourceTemplate": "github-releases",
       "extractVersionTemplate": "^release-(?<version>\\d+\\.\\d+\\.\\d+)$"
     },
     {
       "customType": "regex",
+      "description": "sdl2-compat stable release tags only. Renovate moves components/sdl2-compat/version; the pins bot writes the matching release asset SHA-256.",
+      "managerFilePatterns": [
+        "/^components/sdl2-compat/version$/"
+      ],
+      "matchStrings": [
+        "^(?<currentValue>\\S+)\\s*$"
+      ],
+      "depNameTemplate": "libsdl-org/sdl2-compat",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^release-(?<version>\\d+\\.\\d+\\.\\d+)$"
+    },
+    {
+      "customType": "regex",
       "description": "The pinned Mavergreen clang22 toolchain.",
-      "managerFilePatterns": ["/^components/clang22/version$/"],
-      "matchStrings": ["^(?<currentValue>\\S+)\\s*$"],
+      "managerFilePatterns": [
+        "/^components/clang22/version$/"
+      ],
+      "matchStrings": [
+        "^(?<currentValue>\\S+)\\s*$"
+      ],
       "depNameTemplate": "Mavergreen/clang-22",
       "datasourceTemplate": "github-releases",
       "versioningTemplate": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-mavericks\\.(?<build>\\d+)$"
     }
   ],
-  "gitIgnoredAuthors": ["342268518+mavergreen-pins-bot[bot]@users.noreply.github.com"],
+  "gitIgnoredAuthors": [
+    "342268518+mavergreen-pins-bot[bot]@users.noreply.github.com"
+  ],
   "packageRules": [
     {
       "description": "Renovate cannot compute the official release asset digest; pins-bot verifies and writes it before the branch is built.",
-      "matchDepNames": ["libsdl-org/SDL"],
-      "prBodyNotes": ["components/sdl/sha256 is written on this branch by .github/workflows/pins-bot.yml. If that bot failed, download SDL3-<version>.tar.gz from the matching stable release, verify it, and commit its SHA-256."]
+      "matchDepNames": [
+        "libsdl-org/SDL"
+      ],
+      "prBodyNotes": [
+        "components/sdl/sha256 is written on this branch by .github/workflows/pins-bot.yml. If that bot failed, download SDL3-<version>.tar.gz from the matching stable release, verify it, and commit its SHA-256."
+      ]
+    },
+    {
+      "description": "Renovate cannot compute the official release asset digest; pins-bot verifies and writes it before the branch is built.",
+      "matchDepNames": [
+        "libsdl-org/sdl2-compat"
+      ],
+      "prBodyNotes": [
+        "components/sdl2-compat/sha256 is written on this branch by .github/workflows/pins-bot.yml. If that bot failed, download sdl2-compat-<version>.tar.gz from the matching stable release, verify it, and commit its SHA-256."
+      ]
     }
   ]
 }

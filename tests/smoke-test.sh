@@ -27,4 +27,10 @@ case "$OUT" in
   *) _a_fail "the on-target smoke output is not the expected PASS line: $OUT" ;;
 esac
 a_eq 1 "$(printf '%s\n' "$OUT" | grep -c '^PASS ')" "the smoke emits one PASS line"
+"$CLANG22/bin/clang" --no-default-config --target=x86_64-apple-macos10.9 -mmacosx-version-min=10.9 \
+  -isysroot "$SDK" --ld-path="$CLANG22/bin/ld64.lld" -I "$PREFIX/include/SDL2" -D_THREAD_SAFE \
+  -o "$BUILD/sdl2-mavericks-smoke" "$HERE/smoke/sdl2-smoke.c" "$PREFIX/lib/libSDL2-2.0.0.dylib"
+OUT2="$(DYLD_LIBRARY_PATH="$PREFIX/lib" "$BUILD/sdl2-mavericks-smoke")"
+a_eq "PASS sdl2=$(cat "$ROOT/components/sdl2-compat/version") video=cocoa audio=coreaudio" "$OUT2" \
+  "SDL2 programs run through sdl2-compat on the product's SDL3"
 a_done
