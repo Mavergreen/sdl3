@@ -1,0 +1,2 @@
+VERSION    # release.yml pins the release version here for Shipyard scripts
+dist/      # release artifacts are assembled here; gitignored
