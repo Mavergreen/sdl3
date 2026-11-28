@@ -1,0 +1,1 @@
+pkg-config now finds SDL3's headers and library where the package installed them.

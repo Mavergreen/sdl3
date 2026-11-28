@@ -1,5 +1,8 @@
 # SDL3 for Mavericks
 
+**This README has not been read or edited by a human yet.** Its next release waits until
+a human has.
+
 Modern [SDL3](https://libsdl.org/) for Mac OS X 10.9 Mavericks.
 
 It installs the SDL3 shared library and development files under
