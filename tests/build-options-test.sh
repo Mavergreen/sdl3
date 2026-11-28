@@ -4,6 +4,8 @@ set -eu
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
 . "$HERE/helpers/assert.sh"
+grep -q -- '-DCMAKE_TOOLCHAIN_FILE=.*MavericksToolchain.cmake' "$ROOT/build/build.sh" \
+  || fail "build does not declare Darwin when cross-compiling on Linux"
 MAVERICKS_ROOT="$ROOT"; export MAVERICKS_ROOT
 . "$ROOT/build/lib.sh"
 CACHE="$(sdl_build_root)/build/CMakeCache.txt"

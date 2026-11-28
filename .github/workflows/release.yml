@@ -74,7 +74,9 @@ jobs:
         with: { fetch-depth: 0, persist-credentials: false }
       - uses: Mavergreen/shipyard/.github/actions/install@v1
       - name: Build out of tree
-        run: echo "MAVERICKS_BUILD_ROOT=$RUNNER_TEMP/mm-build" >> "$GITHUB_ENV"
+        run: |
+          echo "MAVERICKS_BUILD_ROOT=$RUNNER_TEMP/mm-build" >> "$GITHUB_ENV"
+          echo "MAVERGREEN_CLANG22_CACHE=$RUNNER_TEMP/mavergreen-clang22" >> "$GITHUB_ENV"
       - name: Install the package-inspection tool
         run: command -v cpio || { sudo apt-get update -qq && sudo apt-get install -y -qq cpio; }
       - name: Pin the resolved package version
@@ -189,6 +191,7 @@ jobs:
           image-key: ${{ secrets.MAVERICKS_VM_KEY }}
           envs: SDL3_FULL_VERSION
           copyback: false
+          aqua-session: true
           run: |
             set -eu
             sw_vers

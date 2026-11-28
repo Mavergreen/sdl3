@@ -1,5 +1,5 @@
 #!/bin/sh
-# platform: macOS-only -- builds SDL3 for x86_64 Mac OS X 10.9 with the pinned toolchain and SDK
+# platform: host-agnostic -- cross-builds SDL3 for x86_64 Mac OS X 10.9 with the pinned toolchain and SDK
 set -eu
 MAVERICKS_ROOT="${MAVERICKS_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"; export MAVERICKS_ROOT
 . "$MAVERICKS_ROOT/build/lib.sh"
@@ -11,12 +11,15 @@ PATCH="$MAVERICKS_ROOT/patches/mavericks.patch"
 CLANG22="$(sh "$MAVERICKS_ROOT/build/fetch-clang22.sh")"
 SDK="$(sh "$SHIPYARD/fetch_sdk.sh")"
 SC="$(command -v shipyard-cmake || echo /usr/local/mavergreen/bin/shipyard-cmake)"
+SY="$(dirname "$SHIPYARD")"
 BUILD="$ROOT/build"
 OUT="$ROOT/out"
 rm -rf "$BUILD" "$OUT"
 COMMON="--no-default-config"
 LINK="--ld-path=$CLANG22/bin/ld64.lld -L$CLANG22/lib -Wl,-U,__availability_version_check -Wl,-hidden-lrecaulk -lobjc -framework CoreFoundation -framework Security -framework CoreServices"
 "$SC" -S "$SRC" -B "$BUILD" -G Ninja \
+  -DCMAKE_TOOLCHAIN_FILE="$SY/MavericksToolchain.cmake" \
+  -DMavericksShipyard_DIR="$SY" \
   -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_INSTALL_PREFIX="$OUT" \
   -DCMAKE_OSX_ARCHITECTURES=x86_64 \

@@ -14,7 +14,7 @@ got="$(/usr/libexec/PlistBuddy -c 'Print :version' "$P/mavergreen.plist")"
 [ -f "$P/include/SDL3/SDL.h" ] || fail "installed headers are absent"
 bad="$(find "$P/include" -type f ! -perm -004)"
 [ -z "$bad" ] || fail "installed headers are not world-readable: $bad"
-rc=0; out="$("$SMOKE" 2>&1)" || rc=$?
+rc=0; out="$("$SMOKE")" || rc=$?
 [ "$rc" -eq 0 ] || fail "smoke exited $rc: $out"
 case "$out" in
   "PASS video=cocoa audio=coreaudio renderer=opengl OpenGL=3.2 tray=yes audio_devices="*" joysticks="*) ;;
