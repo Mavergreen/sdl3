@@ -1,27 +1,20 @@
 #!/bin/sh
 # platform: host-agnostic
-#   usage: build-updater.sh VERSION     prints sdl3-updater.app, built x86_64 for 10.9 with clang22;
-#          writes the build tools that built it to build-tools.txt beside the app
+#   usage: build-updater.sh VERSION     prints sdl3-updater.app, built x86_64 for 10.9 by shipyard's
+#          build_updater.sh with the pinned clang22; writes the cmake that built it to build-tools.txt
 set -eu
 MAVERICKS_ROOT="$(cd "$(dirname "$0")/.." && pwd)"; export MAVERICKS_ROOT
 . "$MAVERICKS_ROOT/build/lib.sh"
 VER="${1:?usage: build-updater.sh VERSION}"
-if [ "$(uname -s)" = Linux ]; then
-  SC="$(command -v cmake)" || { echo "build-updater: no cmake on PATH" >&2; exit 1; }
-else
-  SC="$(command -v shipyard-cmake || echo /usr/local/mavergreen/bin/shipyard-cmake)"
-fi
-SY="$(dirname "$SHIPYARD_SCRIPTS")"
-CL="$(sh "$MAVERICKS_ROOT/build/fetch-clang22.sh")"
-LIPO="$CL/bin/llvm-lipo"; OTOOL="$CL/bin/llvm-otool"; NM="$CL/bin/llvm-nm"; STRINGS="$CL/bin/llvm-strings"
-export LIPO OTOOL NM STRINGS
-W="$(sdl_build_root)"
-rm -rf "$W/updater"
-"$SC" -S "$MAVERICKS_ROOT" -B "$W/updater" -DCMAKE_TOOLCHAIN_FILE="$SY/MavericksToolchain.cmake" \
-  -DMavericksShipyard_DIR="$SY" -DCMAKE_OSX_ARCHITECTURES=x86_64 \
-  -DCMAKE_OBJC_COMPILER="$CL/bin/clang" -DCMAKE_OBJC_COMPILER_TARGET=x86_64-apple-macos10.9 \
-  -DCMAKE_OBJC_FLAGS=--no-default-config \
-  -DCMAKE_EXE_LINKER_FLAGS="-fuse-ld=lld --ld-path=$CL/bin/ld64.lld" -DPKG_VERSION="$VER" >&2
-"$SC" --build "$W/updater" >&2
-sh "$MAVERICKS_ROOT/build/build-tools.sh" "$W/updater" updater > "$W/updater/build-tools.txt"
-echo "$W/updater/sdl3-updater.app"
+OUT="$(sdl_build_root)/updater"
+rm -rf "$OUT"
+mkdir -p "$OUT"
+SC="$(command -v shipyard-cmake || echo /usr/local/mavergreen/bin/shipyard-cmake)"
+CMAKE="$SC"; export CMAKE
+app="$(sh "$SHIPYARD/build_updater.sh" --product sdl3 --display-name "Mavericks SDL3" \
+  --confirm-title "SDL3 for Mavericks updated" \
+  --confirm-body "SDL3 was updated. Programs that use it get the new version the next time they start." \
+  --pubkey "$MAVERICKS_ROOT/updater/ed25519_key.pub" --version "$VER" \
+  --clang22-pin "$MAVERICKS_ROOT/components/clang22" --arch x86_64 --generic-icon --out-dir "$OUT")"
+printf 'updater-cmake=%s\n' "$("$SC" --version | sed -n 1p)" > "$OUT/build-tools.txt"
+printf '%s\n' "$app"
