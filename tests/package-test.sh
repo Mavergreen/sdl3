@@ -1,5 +1,5 @@
 #!/bin/sh
-# platform: macOS-only -- expands the package and checks its exact SDL3 product payload
+# platform: host-agnostic -- reads the package and standalone archive with shipyard's pkg_read.sh and tar
 set -eu
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
@@ -14,20 +14,21 @@ if [ $# -ge 1 ]; then PKG=$1; else
 fi
 a_file_exists "the package exists" "$PKG"
 t_tmp T
-SD="$(sh "$SHIPYARD/fetch_stevedore.sh")"
-"$SD" expand "$PKG" "$T/x" >/dev/null
-C="$(grep -l 'identifier="dev.mavergreen.sdl3"' "$T"/x/*/PackageInfo | sed 1q)"
-[ -n "$C" ] || _a_fail "the archive carries the SDL3 component"
-C="$(dirname "$C")"
-mkdir "$T/root"
-gzip -dc < "$C/Payload" > "$T/payload.cpio"
-(cd "$T/root" && cpio -id --quiet < "$T/payload.cpio") || exit 1
+sh "$SHIPYARD/pkg_read.sh" payload "$PKG" dev.mavergreen.sdl3 "$T/root" >/dev/null
 P="$T/root/usr/local/mavergreen/sdl3"
 a_file_exists "the dylib is packaged" "$P/lib/libSDL3.0.dylib"
 cmp "$P/lib/libSDL3.0.dylib" "$PREFIX/lib/libSDL3.0.dylib" || _a_fail "the packaged dylib differs from the tested dylib"
 a_file_exists "public headers are packaged" "$P/include/SDL3/SDL.h"
 a_file_exists "CMake metadata is packaged" "$P/lib/cmake/SDL3/SDL3Config.cmake"
 a_file_exists "pkg-config metadata is packaged" "$P/lib/pkgconfig/sdl3.pc"
+a_eq 'prefix=${pcfiledir}/../..' "$(sed -n 's/^prefix=/prefix=/p' "$P/lib/pkgconfig/sdl3.pc")" "pkg-config finds SDL3 relative to its own file, never a build path"
+ARCHIVE="$(dirname "$PKG")/$(basename "$PKG" .pkg)-macos-x86_64.tar.gz"
+a_file_exists "the standalone archive sits beside the package" "$ARCHIVE"
+TOP="$(basename "$PKG" .pkg)"
+mkdir "$T/sa"
+tar -xzf "$ARCHIVE" -C "$T/sa"
+cmp "$T/sa/$TOP/lib/libSDL3.0.dylib" "$P/lib/libSDL3.0.dylib" || _a_fail "the archive and the package carry different dylibs"
+a_no_file "the archive carries no manifest" "$T/sa/$TOP/mavergreen.plist"
 a_file_exists "SDL's license is packaged" "$P/share/doc/sdl3/LICENSE.txt"
 a_file_exists "the product manifest is packaged" "$P/mavergreen.plist"
 a_eq 0 "$(find "$P" -name '*.a' | grep -c . || true)" "no static library is packaged"

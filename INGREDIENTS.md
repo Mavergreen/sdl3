@@ -18,14 +18,17 @@
 
 ## Conformance deviations
 
-- no-standalone:sdl3: the shared library keeps its installed identity for downstream packages, so only the package can satisfy its load path
+- standalone-install-name:*/sdl3/lib/libSDL3.0.dylib: programs link SDL3 by its installed path, so an update to the sdl3 product reaches them without a rebuild
+- hidden-recaulk: the dylib links librecaulk.a with -hidden-l under --no-default-config, because clang.cfg links it plainly and a shared library would then export Recaulk symbols as part of SDL3's ABI; exit: clang22's clang.cfg links Recaulk hidden when the output is a dylib
 
 ## Link notes
 
 SDL's guarded `@available` expressions call clang's
 `_availability_version_check` support routine. Mavericks does not provide it,
 so the link explicitly uses clang22's pinned `librecaulk.a` with hidden
-visibility. No Recaulk symbol becomes part of SDL3's public ABI.
+visibility. No Recaulk symbol becomes part of SDL3's public ABI. The
+pkg-config file is relocatable (`SDL_RELOCATABLE`), so it names no build path
+and works from the package or the standalone archive alike.
 
 ## Build and runtime verification
 

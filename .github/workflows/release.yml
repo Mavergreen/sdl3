@@ -110,7 +110,8 @@ jobs:
           set -eu
           V="${{ needs.version-check.outputs.version }}"
           sh "$SHIPYARD_SCRIPTS/release-notes.sh" --tag "$V" --version "$V" \
-            --product SDL3 --min-os 10.9.5 --out dist/RELEASE_NOTES.md
+            --product SDL3 --min-os 10.9.5 --standalone "dist/sdl3-$V-macos-x86_64.tar.gz" \
+            --out dist/RELEASE_NOTES.md
           digest="$(sh "$SHIPYARD_SCRIPTS/release-state.sh")"
           sh "$SHIPYARD_SCRIPTS/release-state-record.sh" --notes-file dist/RELEASE_NOTES.md --digest "$digest"
       - name: clang22 Mach-O readers
@@ -155,6 +156,7 @@ jobs:
           if-no-files-found: error
           path: |
             dist/*.pkg
+            dist/*-macos-*.tar.gz
             dist/build-info-*.txt
             dist/RELEASE_NOTES.md
             dist/*.xml
