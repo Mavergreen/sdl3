@@ -20,6 +20,7 @@ jobs:
       contents: read
     outputs:
       sha256: ${{ steps.pin.outputs.sha256 }}
+      changed: ${{ steps.pin.outputs.changed }}
     steps:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0, persist-credentials: false }
@@ -34,9 +35,15 @@ jobs:
           tar -tzf "$RUNNER_TEMP/$asset" | grep -q "^SDL3-$version/include/SDL3/SDL.h$"
           sha="$(sha256sum "$RUNNER_TEMP/$asset" | cut -d' ' -f1)"
           echo "sha256=$sha" >> "$GITHUB_OUTPUT"
+          if [ "$sha" = "$(tr -d '[:space:]' < components/sdl/sha256)" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
 
   push:
     needs: pins
+    if: needs.pins.outputs.changed == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
