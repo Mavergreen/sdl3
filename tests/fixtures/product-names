@@ -1,0 +1,3 @@
+# Local fixture for exercising this product before its Shipyard registry change lands.
+clang22 dev.mavergreen.clang.clang22 clang-22
+sdl3 dev.mavergreen.sdl3 sdl3
