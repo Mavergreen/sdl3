@@ -1,0 +1,20 @@
+#!/bin/sh
+# platform: host-agnostic -- checks that CI builds, tests, packages, signs, exercises and publishes SDL3
+set -eu
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+fail() { echo "FAIL: $*" >&2; exit 1; }
+for f in conventions release reconcile repackage-on-ingredient-bump pins-bot; do
+  [ -f "$ROOT/.github/workflows/$f.yml" ] || fail "missing $f.yml"
+done
+R="$ROOT/.github/workflows/release.yml"
+for needle in 'sh build/build.sh' 'sh build/build-updater.sh' 'sh packaging/build-pkg.sh' \
+  'run-repo-tests.sh' 'tests/smoke/build.sh' 'tests/on-target.sh' 'sign_and_appcast.sh' \
+  '--product sdl3' 'dist/sdl3-$V.pkg' 'dist/sdl3.xml' 'publish-release.yml@v1' \
+  'scan-for-key.yml@v1' 'mavericks-vm@v1'; do
+  grep -q -- "$needle" "$R" || fail "release.yml lacks $needle"
+done
+grep -q 'components/clang22/version' "$ROOT/.github/workflows/repackage-on-ingredient-bump.yml" || fail "clang22 bump is not watched"
+grep -q 'own-upstream-paths: UPSTREAM_VERSION' "$ROOT/.github/workflows/repackage-on-ingredient-bump.yml" || fail "upstream is not distinguished from repackage pins"
+grep -q 'components/sdl/sha256' "$ROOT/.github/workflows/pins-bot.yml" || fail "pins bot does not commit SDL's checksum"
+grep -q 'UPSTREAM_VERSION' "$ROOT/.github/workflows/pins-bot.yml" || fail "pins bot is not coupled to SDL's version"
+echo "workflow OK"

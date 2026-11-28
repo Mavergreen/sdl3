@@ -21,7 +21,7 @@ C="$(grep -l 'identifier="dev.mavergreen.sdl3"' "$T"/x/*/PackageInfo | sed 1q)"
 C="$(dirname "$C")"
 mkdir "$T/root"
 gzip -dc < "$C/Payload" > "$T/payload.cpio"
-(cd "$T/root" && cpio -id --quiet < "$T/payload.cpio")
+(cd "$T/root" && cpio -id --quiet < "$T/payload.cpio") || exit 1
 P="$T/root/usr/local/mavergreen/sdl3"
 a_file_exists "the dylib is packaged" "$P/lib/libSDL3.0.dylib"
 cmp "$P/lib/libSDL3.0.dylib" "$PREFIX/lib/libSDL3.0.dylib" || _a_fail "the packaged dylib differs from the tested dylib"

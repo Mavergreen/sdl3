@@ -9,7 +9,7 @@ V=9.8.7
 REL="$T/releases/release-$V"
 mkdir -p "$REL/tree/SDL3-$V/include/SDL3"
 printf 'fixture\n' > "$REL/tree/SDL3-$V/include/SDL3/SDL.h"
-(cd "$REL/tree" && tar -czf "$REL/SDL3-$V.tar.gz" "SDL3-$V")
+(cd "$REL/tree" && tar -czf "$REL/SDL3-$V.tar.gz" "SDL3-$V") || exit 1
 DIGEST="$(shasum -a 256 "$REL/SDL3-$V.tar.gz" | awk '{print $1}')"
 
 run_fetch() {

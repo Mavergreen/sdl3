@@ -2,4 +2,5 @@
 /dist/
 CMakeUserPresets.json
 /.superpowers/
+/docs/superpowers/
 /.idea/
