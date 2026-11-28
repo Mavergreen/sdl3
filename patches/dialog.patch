@@ -1,0 +1,43 @@
+--- a/src/dialog/cocoa/SDL_cocoadialog.m
++++ b/src/dialog/cocoa/SDL_cocoadialog.m
+@@ -25,7 +25,9 @@
+ #ifdef SDL_PLATFORM_MACOS
+ 
+ #import <Cocoa/Cocoa.h>
++#if MAC_OS_X_VERSION_MAX_ALLOWED >= 110000
+ #import <UniformTypeIdentifiers/UTType.h>
++#endif
+ 
+ #ifdef SDL_VIDEO_DRIVER_COCOA
+ extern void Cocoa_SetWindowHasModalDialog(SDL_Window *window, bool has_modal);
+@@ -43,12 +45,15 @@
+     //  allow too many files than not allow the one the user actually needs, so just take the part after the '.'
+     const char *dot = SDL_strrchr(pattern_ptr, '.');
+     NSString *extstr = [NSString stringWithFormat: @"%s", dot ? (dot + 1) : pattern_ptr];
++#if MAC_OS_X_VERSION_MAX_ALLOWED >= 110000
+     if (@available(macOS 11.0, *)) {
+         UTType *uttype = [UTType typeWithFilenameExtension:extstr];
+         if (uttype) {  // still failed? Don't add the pattern. This is what the pre-macOS11 path does internally anyhow.
+             [types addObject:uttype];
+         }
+-    } else {
++    } else
++#endif
++    {
+         [types addObject:extstr];
+     }
+ }
+@@ -150,9 +155,12 @@
+         }
+ 
+         if (!has_all_files) {
++#if MAC_OS_X_VERSION_MAX_ALLOWED >= 110000
+             if (@available(macOS 11.0, *)) {
+                 [dialog setAllowedContentTypes:types];
+-            } else {
++            } else
++#endif
++            {
+                 [dialog setAllowedFileTypes:types];
+             }
+         }

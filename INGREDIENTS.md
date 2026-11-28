@@ -33,8 +33,13 @@ and works from the package or the standalone archive alike.
 ## Build and runtime verification
 
 SDL is configured shared-only for x86_64 with both its deployment target and
-SDK load-command version set to 10.9. Camera, native dialogs, Metal, Vulkan,
-SDL_GPU and external libusb are disabled deliberately. The compatibility gate
+SDK load-command version set to 10.9. Metal, Vulkan, SDL_GPU and external
+libusb are disabled deliberately. `patches/camera.patch` and
+`patches/dialog.patch` compile out SDL's macOS 10.13+ camera formats and
+macOS 10.14, 10.15 and 11 branches against the 10.9 SDK, leaving the older
+paths SDL already takes on old systems at run time. The compatibility gate
 audits the linked dylib before packaging. Release CI installs the exact package
 in a Mavericks VM, runs a Cocoa/CoreAudio/OpenGL/controller/tray smoke program
-against the installed absolute dylib, and launches the updater check-only.
+against the installed absolute dylib, which also opens and cancels a file
+dialog and lists cameras through CoreMedia, and launches the updater
+check-only. On a Mac with a camera, the same program captures a frame.

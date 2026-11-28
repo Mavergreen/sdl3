@@ -23,7 +23,7 @@ rm -rf "$BUILD"
 "$SC" --build "$BUILD" >/dev/null
 OUT="$(DYLD_LIBRARY_PATH="$PREFIX/lib" "$BUILD/sdl3-mavericks-smoke")"
 case "$OUT" in
-  "PASS video=cocoa audio=coreaudio renderer=opengl OpenGL=3.2 tray=yes audio_devices="*" joysticks="*) ;;
+  "PASS video=cocoa audio=coreaudio renderer=opengl OpenGL=3.2 tray=yes dialog=yes camera=coremedia audio_devices="*" joysticks="*" cameras="*" capture="*) ;;
   *) _a_fail "the on-target smoke output is not the expected PASS line: $OUT" ;;
 esac
 a_eq 1 "$(printf '%s\n' "$OUT" | grep -c '^PASS ')" "the smoke emits one PASS line"

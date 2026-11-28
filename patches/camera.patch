@@ -1,0 +1,61 @@
+--- a/src/camera/coremedia/SDL_camera_coremedia.m
++++ b/src/camera/coremedia/SDL_camera_coremedia.m
+@@ -66,8 +66,10 @@
+         CASE(kCMPixelFormat_422YpCbCr8_yuvs, SDL_PIXELFORMAT_YUY2, SDL_COLORSPACE_BT709_LIMITED);
+         CASE(kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, SDL_PIXELFORMAT_NV12, SDL_COLORSPACE_BT709_LIMITED);
+         CASE(kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, SDL_PIXELFORMAT_NV12, SDL_COLORSPACE_BT709_FULL);
++#if defined(SDL_PLATFORM_IOS) || MAC_OS_X_VERSION_MAX_ALLOWED >= 101300
+         CASE(kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange, SDL_PIXELFORMAT_P010, SDL_COLORSPACE_BT2020_LIMITED);
+         CASE(kCVPixelFormatType_420YpCbCr10BiPlanarFullRange, SDL_PIXELFORMAT_P010, SDL_COLORSPACE_BT2020_FULL);
++#endif
+         #undef CASE
+         default:
+             #if DEBUG_CAMERA
+@@ -98,12 +100,15 @@
+ static bool CheckCameraPermissions(SDL_Camera *device)
+ {
+     if (device->permission == SDL_CAMERA_PERMISSION_STATE_PENDING) {  // still expecting a permission result.
++#if defined(SDL_PLATFORM_IOS) || MAC_OS_X_VERSION_MAX_ALLOWED >= 101400
+         if (@available(macOS 14, *)) {
+             const AVAuthorizationStatus status = [AVCaptureDevice authorizationStatusForMediaType:AVMediaTypeVideo];
+             if (status != AVAuthorizationStatusNotDetermined) {   // NotDetermined == still waiting for an answer from the user.
+                 SDL_CameraPermissionOutcome(device, (status == AVAuthorizationStatusAuthorized) ? true : false);
+             }
+-        } else {
++        } else
++#endif
++        {
+             SDL_CameraPermissionOutcome(device, true);  // always allowed (or just unqueryable...?) on older macOS.
+         }
+     }
+@@ -304,7 +309,7 @@
+     const int h = spec->height;
+     const float rate = (float)spec->framerate_numerator / spec->framerate_denominator;
+     AVCaptureDeviceFormat *spec_format = nil;
+-    NSArray<AVCaptureDeviceFormat *> *formats = [avdevice formats];
++    NSArray *formats = [avdevice formats];
+     for (AVCaptureDeviceFormat *format in formats) {
+         CMFormatDescriptionRef formatDescription = [format formatDescription];
+         SDL_PixelFormat device_format = SDL_PIXELFORMAT_UNKNOWN;
+@@ -564,8 +569,9 @@
+ 
+ static void COREMEDIA_DetectDevices(void)
+ {
+-    NSArray<AVCaptureDevice *> *devices = nil;
++    NSArray *devices = nil;
+ 
++#if defined(SDL_PLATFORM_IOS) || MAC_OS_X_VERSION_MAX_ALLOWED >= 101500
+     if (@available(macOS 10.15, iOS 13, *)) {
+         // kind of annoying that there isn't a "give me anything that looks like a camera" option,
+         // so this list will need to be updated when Apple decides to add
+@@ -590,7 +596,9 @@
+ 
+         devices = discoverySession.devices;
+         // !!! FIXME: this can use Key Value Observation to get hotplug events.
+-    } else {
++    } else
++#endif
++    {
+         // this is deprecated but works back to macOS 10.7; 10.15 added AVCaptureDeviceDiscoverySession as a replacement.
+         devices = [AVCaptureDevice devicesWithMediaType:AVMediaTypeVideo];
+         // !!! FIXME: this can use AVCaptureDeviceWasConnectedNotification and AVCaptureDeviceWasDisconnectedNotification with NSNotificationCenter to get hotplug events.

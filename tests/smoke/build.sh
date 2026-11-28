@@ -14,4 +14,4 @@ SDK="$(sh "$SHIPYARD/fetch_sdk.sh")"
 mkdir -p "$(dirname "$OUT")"
 "$CLANG22/bin/clang" --no-default-config --target=x86_64-apple-macos10.9 -mmacosx-version-min=10.9 \
   -isysroot "$SDK" --ld-path="$CLANG22/bin/ld64.lld" -I "$PREFIX/include" \
-  -o "$OUT" "$HERE/sdl3-smoke.c" "$PREFIX/lib/libSDL3.0.dylib"
+  -o "$OUT" "$HERE/sdl3-smoke.c" "$PREFIX/lib/libSDL3.0.dylib" -lobjc
