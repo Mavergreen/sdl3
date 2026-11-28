@@ -1,0 +1,645 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index f7c1528..181d7dd 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -2777,7 +2777,12 @@ elseif(APPLE)
+   if(SDL_FRAMEWORK_COCOA)
+     sdl_link_dependency(cocoa LIBS "$<LINK_LIBRARY:FRAMEWORK,Cocoa>" PKG_CONFIG_LINK_OPTIONS "-Wl,-framework,Cocoa")
+     # macOS 11.0+ iOS 14.0+ tvOS 14.0+
+-    sdl_link_dependency(uniformtypeidentifiers LIBS "$<LINK_LIBRARY:WEAK_FRAMEWORK,UniformTypeIdentifiers>" PKG_CONFIG_LINK_OPTIONS "-Wl,-weak_framework,UniformTypeIdentifiers")
++    find_library(UNIFORMTYPEIDENTIFIERS UniformTypeIdentifiers)
++    if(UNIFORMTYPEIDENTIFIERS)
++      sdl_link_dependency(uniformtypeidentifiers LIBS "$<LINK_LIBRARY:WEAK_FRAMEWORK,UniformTypeIdentifiers>" PKG_CONFIG_LINK_OPTIONS "-Wl,-weak_framework,UniformTypeIdentifiers")
++    else()
++      sdl_link_dependency(coreservices LIBS "$<LINK_LIBRARY:FRAMEWORK,CoreServices>" PKG_CONFIG_LINK_OPTIONS "-Wl,-framework,CoreServices")
++    endif()
+   endif()
+   if(SDL_FRAMEWORK_IOKIT)
+     sdl_link_dependency(iokit LIBS "$<LINK_LIBRARY:FRAMEWORK,IOKit>" PKG_CONFIG_LINK_OPTIONS "-Wl,-framework,IOKit")
+diff --git a/src/audio/coreaudio/SDL_coreaudio.m b/src/audio/coreaudio/SDL_coreaudio.m
+index dda5f57..d5d8ce9 100644
+--- a/src/audio/coreaudio/SDL_coreaudio.m
++++ b/src/audio/coreaudio/SDL_coreaudio.m
+@@ -26,6 +26,11 @@
+ #include "SDL_coreaudio.h"
+ #include "../../thread/SDL_systhread.h"
+ 
++#if defined(MAC_OS_X_VERSION_MAX_ALLOWED) && MAC_OS_X_VERSION_MAX_ALLOWED < 101500
++#define kAudioChannelLayoutTag_WAVE_6_1 ((AudioChannelLayoutTag)((188U << 16) | 7))
++#define kAudioChannelLayoutTag_WAVE_7_1 ((AudioChannelLayoutTag)((189U << 16) | 8))
++#endif
++
+ #define DEBUG_COREAUDIO 0
+ 
+ #if DEBUG_COREAUDIO
+diff --git a/src/hidapi/mac/hid.c b/src/hidapi/mac/hid.c
+index 95c387a..a192990 100644
+--- a/src/hidapi/mac/hid.c
++++ b/src/hidapi/mac/hid.c
+@@ -38,6 +38,21 @@
+ 
+ #include "hidapi_darwin.h"
+ 
++/* These transport values were added to newer SDK headers, but the strings
++   describe IORegistry properties already used by Mavericks. */
++#ifndef kIOHIDTransportUSBValue
++#define kIOHIDTransportUSBValue "USB"
++#endif
++#ifndef kIOHIDTransportBluetoothValue
++#define kIOHIDTransportBluetoothValue "Bluetooth"
++#endif
++#ifndef kIOHIDTransportI2CValue
++#define kIOHIDTransportI2CValue "I2C"
++#endif
++#ifndef kIOHIDTransportSPIValue
++#define kIOHIDTransportSPIValue "SPI"
++#endif
++
+ /* Barrier implementation because Mac OSX doesn't have pthread_barrier.
+    It also doesn't have clock_gettime(). So much for POSIX and SUSv2.
+    This implementation came from Brent Priddy and was posted on
+diff --git a/src/joystick/apple/SDL_mfijoystick.m b/src/joystick/apple/SDL_mfijoystick.m
+index 33fb754..00aaf02 100644
+--- a/src/joystick/apple/SDL_mfijoystick.m
++++ b/src/joystick/apple/SDL_mfijoystick.m
+@@ -1494,6 +1494,7 @@ static bool IOS_JoystickRumbleTriggers(SDL_Joystick *joystick, Uint16 left_rumbl
+ 
+ static bool IOS_JoystickSetLED(SDL_Joystick *joystick, Uint8 red, Uint8 green, Uint8 blue)
+ {
++#ifdef SDL_JOYSTICK_MFI
+     @autoreleasepool {
+         SDL_JoystickDeviceItem *device = joystick->hwdata;
+ 
+@@ -1512,6 +1513,7 @@ static bool IOS_JoystickSetLED(SDL_Joystick *joystick, Uint8 red, Uint8 green, U
+             }
+         }
+     }
++#endif
+     return SDL_Unsupported();
+ }
+ 
+@@ -1522,6 +1524,7 @@ static bool IOS_JoystickSendEffect(SDL_Joystick *joystick, const void *data, int
+ 
+ static bool IOS_JoystickSetSensorsEnabled(SDL_Joystick *joystick, bool enabled)
+ {
++#ifdef SDL_JOYSTICK_MFI
+     @autoreleasepool {
+         SDL_JoystickDeviceItem *device = joystick->hwdata;
+ 
+@@ -1538,6 +1541,7 @@ static bool IOS_JoystickSetSensorsEnabled(SDL_Joystick *joystick, bool enabled)
+             }
+         }
+     }
++#endif
+ 
+     return SDL_Unsupported();
+ }
+@@ -1633,6 +1637,7 @@ static void IOS_JoystickQuit(void)
+ 
+ static bool IOS_JoystickGetGamepadMapping(int device_index, SDL_GamepadMapping *out)
+ {
++#ifdef SDL_JOYSTICK_MFI
+     SDL_JoystickDeviceItem *device = GetDeviceForIndex(device_index);
+     if (device == NULL) {
+         return false;
+@@ -1765,6 +1770,7 @@ static bool IOS_JoystickGetGamepadMapping(int device_index, SDL_GamepadMapping *
+ 
+         return true;
+     }
++#endif
+     return false;
+ }
+ 
+diff --git a/src/tray/cocoa/SDL_tray.m b/src/tray/cocoa/SDL_tray.m
+index 39442e4..f0a97d3 100644
+--- a/src/tray/cocoa/SDL_tray.m
++++ b/src/tray/cocoa/SDL_tray.m
+@@ -25,6 +25,8 @@
+ 
+ #include <Cocoa/Cocoa.h>
+ 
++#include "../../video/cocoa/SDL_cocoacompat.h"
++
+ #include "../SDL_tray_utils.h"
+ #include "../../video/SDL_surface_c.h"
+ 
+@@ -58,6 +60,24 @@ struct SDL_Tray {
+     SDL_TrayMenu *menu;
+ };
+ 
++static void Cocoa_SetStatusItemTooltip(NSStatusItem *item, NSString *tooltip)
++{
++#if MAC_OS_X_VERSION_MAX_ALLOWED >= 101000
++    item.button.toolTip = tooltip;
++#else
++    [item setToolTip:tooltip];
++#endif
++}
++
++static void Cocoa_SetStatusItemImage(NSStatusItem *item, NSImage *image)
++{
++#if MAC_OS_X_VERSION_MAX_ALLOWED >= 101000
++    item.button.image = image;
++#else
++    [item setImage:image];
++#endif
++}
++
+ static void DestroySDLMenu(SDL_TrayMenu *menu)
+ {
+     for (int i = 0; i < menu->nEntries; i++) {
+@@ -108,9 +128,9 @@ SDL_Tray *SDL_CreateTray(SDL_Surface *icon, const char *tooltip)
+     [[NSApplication sharedApplication] activateIgnoringOtherApps:TRUE];
+ 
+     if (tooltip) {
+-        tray->statusItem.button.toolTip = [NSString stringWithUTF8String:tooltip];
++        Cocoa_SetStatusItemTooltip(tray->statusItem, [NSString stringWithUTF8String:tooltip]);
+     } else {
+-        tray->statusItem.button.toolTip = nil;
++        Cocoa_SetStatusItemTooltip(tray->statusItem, nil);
+     }
+ 
+     if (icon) {
+@@ -135,7 +155,7 @@ SDL_Tray *SDL_CreateTray(SDL_Surface *icon, const char *tooltip)
+         [iconimg drawInRect:NSMakeRect(0, 0, 22, 22)];
+         [iconimg22 unlockFocus];
+ 
+-        tray->statusItem.button.image = iconimg22;
++        Cocoa_SetStatusItemImage(tray->statusItem, iconimg22);
+ 
+         SDL_DestroySurface(icon);
+     }
+@@ -152,13 +172,13 @@ void SDL_SetTrayIcon(SDL_Tray *tray, SDL_Surface *icon)
+     }
+ 
+     if (!icon) {
+-        tray->statusItem.button.image = nil;
++        Cocoa_SetStatusItemImage(tray->statusItem, nil);
+         return;
+     }
+ 
+     icon = SDL_ConvertSurface(icon, SDL_PIXELFORMAT_RGBA32);
+     if (!icon) {
+-        tray->statusItem.button.image = nil;
++        Cocoa_SetStatusItemImage(tray->statusItem, nil);
+         return;
+     }
+ 
+@@ -183,7 +203,7 @@ void SDL_SetTrayIcon(SDL_Tray *tray, SDL_Surface *icon)
+     [iconimg drawInRect:NSMakeRect(0, 0, 22, 22)];
+     [iconimg22 unlockFocus];
+ 
+-    tray->statusItem.button.image = iconimg22;
++    Cocoa_SetStatusItemImage(tray->statusItem, iconimg22);
+ 
+     SDL_DestroySurface(icon);
+ }
+@@ -195,9 +215,9 @@ void SDL_SetTrayTooltip(SDL_Tray *tray, const char *tooltip)
+     }
+ 
+     if (tooltip) {
+-        tray->statusItem.button.toolTip = [NSString stringWithUTF8String:tooltip];
++        Cocoa_SetStatusItemTooltip(tray->statusItem, [NSString stringWithUTF8String:tooltip]);
+     } else {
+-        tray->statusItem.button.toolTip = nil;
++        Cocoa_SetStatusItemTooltip(tray->statusItem, nil);
+     }
+ }
+ 
+@@ -446,7 +466,7 @@ bool SDL_GetTrayEntryEnabled(SDL_TrayEntry *entry)
+         return false;
+     }
+ 
+-    return entry->nsitem.enabled;
++    return [entry->nsitem isEnabled];
+ }
+ 
+ void SDL_SetTrayEntryCallback(SDL_TrayEntry *entry, SDL_TrayCallback callback, void *userdata)
+diff --git a/src/video/cocoa/SDL_cocoaclipboard.m b/src/video/cocoa/SDL_cocoaclipboard.m
+index 535ea04..3cb64ab 100644
+--- a/src/video/cocoa/SDL_cocoaclipboard.m
++++ b/src/video/cocoa/SDL_cocoaclipboard.m
+@@ -26,7 +26,11 @@
+ #include "../../events/SDL_events_c.h"
+ #include "../../events/SDL_clipboardevents_c.h"
+ 
++#if MAC_OS_X_VERSION_MAX_ALLOWED >= 110000
+ #include <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
++#else
++#include <CoreServices/CoreServices.h>
++#endif
+ 
+ @interface Cocoa_PasteboardDataProvider : NSObject<NSPasteboardItemDataProvider>
+ {
+@@ -78,7 +82,7 @@ static void *GetTextURIsFromURLs(NSPasteboard *pasteboard, size_t *size)
+ {
+     @autoreleasepool {
+         NSDictionary *options = @{NSPasteboardURLReadingFileURLsOnlyKey: @YES};
+-        NSArray<NSURL *> *urls = [pasteboard readObjectsForClasses:@[[NSURL class]] options:options];
++        NSArray *urls = [pasteboard readObjectsForClasses:@[[NSURL class]] options:options];
+         NSMutableString *string = [NSMutableString string];
+ 
+         for (NSURL *url in urls) {
+@@ -132,13 +136,14 @@ static char **GetMimeTypes(int *pnformats)
+     int formatsSz = 0;
+     NSDictionary *options = @{NSPasteboardURLReadingFileURLsOnlyKey : @YES};
+     const bool has_urls = [pasteboard canReadObjectForClasses:@[ [NSURL class] ] options:options];
+-    NSArray<NSPasteboardItem *> *items = [pasteboard pasteboardItems];
++    NSArray *items = [pasteboard pasteboardItems];
+     bool has_text_uri = false;
+     NSUInteger nitems = [items count];
+     if (nitems > 0) {
+         for (NSPasteboardItem *item in items) {
+-            NSArray<NSString *> *types = [item types];
++            NSArray *types = [item types];
+             for (NSString *type in types) {
++#if MAC_OS_X_VERSION_MAX_ALLOWED >= 110000
+                 if (@available(macOS 11.0, *)) {
+                     UTType *uttype = [UTType typeWithIdentifier:type];
+                     NSString *mime_type = [uttype preferredMIMEType];
+@@ -151,6 +156,18 @@ static char **GetMimeTypes(int *pnformats)
+                         }
+                     }
+                 }
++#else
++                CFStringRef mime_type = UTTypeCopyPreferredTagWithClass((__bridge CFStringRef)type, kUTTagClassMIMEType);
++                if (mime_type) {
++                    NSUInteger len = [(__bridge NSString *)mime_type lengthOfBytesUsingEncoding:NSUTF8StringEncoding] + 1;
++                    formatsSz += len;
++                    ++nformats;
++                    if (!has_text_uri && [(__bridge NSString *)mime_type isEqualToString:@"text/uri-list"]) {
++                        has_text_uri = true;
++                    }
++                    CFRelease(mime_type);
++                }
++#endif
+                 NSUInteger len = [type lengthOfBytesUsingEncoding:NSUTF8StringEncoding] + 1;
+                 formatsSz += len;
+                 ++nformats;
+@@ -169,8 +186,9 @@ static char **GetMimeTypes(int *pnformats)
+             int i = 0;
+             char *strPtr = (char *)(new_mime_types + nformats + 1);
+             for (NSPasteboardItem *item in items) {
+-                NSArray<NSString *> *types = [item types];
++                NSArray *types = [item types];
+                 for (NSString *type in types) {
++#if MAC_OS_X_VERSION_MAX_ALLOWED >= 110000
+                     if (@available(macOS 11.0, *)) {
+                         UTType *uttype = [UTType typeWithIdentifier:type];
+                         NSString *mime_type = [uttype preferredMIMEType];
+@@ -181,6 +199,16 @@ static char **GetMimeTypes(int *pnformats)
+                             strPtr += len;
+                         }
+                     }
++#else
++                    CFStringRef mime_type = UTTypeCopyPreferredTagWithClass((__bridge CFStringRef)type, kUTTagClassMIMEType);
++                    if (mime_type) {
++                        NSUInteger len = [(__bridge NSString *)mime_type lengthOfBytesUsingEncoding:NSUTF8StringEncoding] + 1;
++                        SDL_memcpy(strPtr, [(__bridge NSString *)mime_type UTF8String], len);
++                        new_mime_types[i++] = strPtr;
++                        strPtr += len;
++                        CFRelease(mime_type);
++                    }
++#endif
+                     NSUInteger len = [type lengthOfBytesUsingEncoding:NSUTF8StringEncoding] + 1;
+                     SDL_memcpy(strPtr, [type UTF8String], len);
+                     new_mime_types[i++] = strPtr;
+diff --git a/src/video/cocoa/SDL_cocoacompat.h b/src/video/cocoa/SDL_cocoacompat.h
+new file mode 100644
+index 0000000..b99b00b
+--- /dev/null
++++ b/src/video/cocoa/SDL_cocoacompat.h
+@@ -0,0 +1,67 @@
++/* Throwaway spike shim: map the AppKit 10.12 naming refresh to the
++   equivalent names exposed by the Mac OS X 10.9 SDK. */
++#ifndef SDL_cocoacompat_h_
++#define SDL_cocoacompat_h_
++
++#include <AvailabilityMacros.h>
++
++#if MAC_OS_X_VERSION_MAX_ALLOWED < 101200
++#define NSEventTypeLeftMouseDown NSLeftMouseDown
++#define NSEventTypeLeftMouseUp NSLeftMouseUp
++#define NSEventTypeRightMouseDown NSRightMouseDown
++#define NSEventTypeRightMouseUp NSRightMouseUp
++#define NSEventTypeMouseMoved NSMouseMoved
++#define NSEventTypeLeftMouseDragged NSLeftMouseDragged
++#define NSEventTypeRightMouseDragged NSRightMouseDragged
++#define NSEventTypeMouseEntered NSMouseEntered
++#define NSEventTypeMouseExited NSMouseExited
++#define NSEventTypeKeyDown NSKeyDown
++#define NSEventTypeKeyUp NSKeyUp
++#define NSEventTypeFlagsChanged NSFlagsChanged
++#define NSEventTypeApplicationDefined NSApplicationDefined
++#define NSEventTypeScrollWheel NSScrollWheel
++#define NSEventTypeTabletPoint NSTabletPoint
++#define NSEventTypeTabletProximity NSTabletProximity
++#define NSEventTypeOtherMouseDown NSOtherMouseDown
++#define NSEventTypeOtherMouseUp NSOtherMouseUp
++#define NSEventTypeOtherMouseDragged NSOtherMouseDragged
++
++#define NSEventMaskAny NSAnyEventMask
++
++#define NSEventModifierFlagCapsLock NSAlphaShiftKeyMask
++#define NSEventModifierFlagControl NSControlKeyMask
++#define NSEventModifierFlagOption NSAlternateKeyMask
++#define NSEventModifierFlagCommand NSCommandKeyMask
++
++#define NSPointingDeviceTypePen NSPenPointingDevice
++#define NSPointingDeviceTypeEraser NSEraserPointingDevice
++
++typedef NSUInteger NSEventButtonMask;
++#define NSEventButtonMaskPenTip NSPenTipMask
++#define NSEventButtonMaskPenLowerSide NSPenLowerSideMask
++#define NSEventButtonMaskPenUpperSide NSPenUpperSideMask
++
++typedef short NSEventSubtype;
++#define NSEventSubtypeMouseEvent NSMouseEventSubtype
++#define NSEventSubtypeTabletPoint NSTabletPointEventSubtype
++#define NSEventSubtypeTabletProximity NSTabletProximityEventSubtype
++
++#define NSWindowStyleMaskBorderless NSBorderlessWindowMask
++#define NSWindowStyleMaskTitled NSTitledWindowMask
++#define NSWindowStyleMaskClosable NSClosableWindowMask
++#define NSWindowStyleMaskMiniaturizable NSMiniaturizableWindowMask
++#define NSWindowStyleMaskResizable NSResizableWindowMask
++#define NSWindowStyleMaskFullScreen NSFullScreenWindowMask
++#define NSWindowCollectionBehaviorFullScreenNone ((NSWindowCollectionBehavior)(1U << 9))
++
++typedef NSString *NSPasteboardType;
++
++#define NSControlStateValueOff NSOffState
++#define NSControlStateValueOn NSOnState
++
++#define NSAlertStyleCritical NSCriticalAlertStyle
++#define NSAlertStyleWarning NSWarningAlertStyle
++#define NSAlertStyleInformational NSInformationalAlertStyle
++#endif
++
++#endif
+diff --git a/src/video/cocoa/SDL_cocoaevents.m b/src/video/cocoa/SDL_cocoaevents.m
+index 5d561db..97e886c 100644
+--- a/src/video/cocoa/SDL_cocoaevents.m
++++ b/src/video/cocoa/SDL_cocoaevents.m
+@@ -181,10 +181,14 @@ static void Cocoa_DispatchEvent(NSEvent *theEvent)
+                        name:NSCurrentLocaleDidChangeNotification
+                      object:nil];
+ 
+-        [NSApp addObserver:self
+-                forKeyPath:@"effectiveAppearance"
+-                   options:NSKeyValueObservingOptionInitial
+-                   context:nil];
++#if MAC_OS_X_VERSION_MAX_ALLOWED >= 101400
++        if (@available(macOS 10.14, *)) {
++            [NSApp addObserver:self
++                    forKeyPath:@"effectiveAppearance"
++                       options:NSKeyValueObservingOptionInitial
++                       context:nil];
++        }
++#endif
+     }
+ 
+     return self;
+@@ -198,7 +202,11 @@ static void Cocoa_DispatchEvent(NSEvent *theEvent)
+     [center removeObserver:self name:NSApplicationDidBecomeActiveNotification object:nil];
+     [center removeObserver:self name:NSApplicationDidChangeScreenParametersNotification object:nil];
+     [center removeObserver:self name:NSCurrentLocaleDidChangeNotification object:nil];
+-    [NSApp removeObserver:self forKeyPath:@"effectiveAppearance"];
++#if MAC_OS_X_VERSION_MAX_ALLOWED >= 101400
++    if (@available(macOS 10.14, *)) {
++        [NSApp removeObserver:self forKeyPath:@"effectiveAppearance"];
++    }
++#endif
+ 
+     // Remove our URL event handler only if we set it
+     if ([NSApp delegate] == self) {
+diff --git a/src/video/cocoa/SDL_cocoamodes.m b/src/video/cocoa/SDL_cocoamodes.m
+index 700e700..dd2c2fc 100644
+--- a/src/video/cocoa/SDL_cocoamodes.m
++++ b/src/video/cocoa/SDL_cocoamodes.m
+@@ -283,6 +283,7 @@ static bool GetDisplayMode(CGDisplayModeRef vidmode, bool vidmodeCurrent, CFArra
+ 
+ static char *Cocoa_GetDisplayName(CGDirectDisplayID displayID)
+ {
++#if MAC_OS_X_VERSION_MAX_ALLOWED >= 101500
+     if (@available(macOS 10.15, *)) {
+         NSScreen *screen = GetNSScreenForDisplayID(displayID);
+         if (screen) {
+@@ -292,6 +293,7 @@ static char *Cocoa_GetDisplayName(CGDirectDisplayID displayID)
+             }
+         }
+     }
++#endif
+ 
+     // This API is deprecated in 10.9 with no good replacement (as of 10.15).
+     io_service_t servicePort = CGDisplayIOServicePort(displayID);
+@@ -311,6 +313,7 @@ static void Cocoa_GetHDRProperties(CGDirectDisplayID displayID, SDL_HDROutputPro
+     HDR->SDR_white_level = 1.0f;
+     HDR->HDR_headroom = 1.0f;
+ 
++#if MAC_OS_X_VERSION_MAX_ALLOWED >= 101500
+     if (@available(macOS 10.15, *)) {
+         NSScreen *screen = GetNSScreenForDisplayID(displayID);
+         if (screen) {
+@@ -321,6 +324,7 @@ static void Cocoa_GetHDRProperties(CGDirectDisplayID displayID, SDL_HDROutputPro
+             }
+         }
+     }
++#endif
+ }
+ 
+ static bool Cocoa_GetUsableBounds(CGDirectDisplayID displayID, SDL_Rect *rect)
+diff --git a/src/video/cocoa/SDL_cocoapen.m b/src/video/cocoa/SDL_cocoapen.m
+index 91429ae..b6f255c 100644
+--- a/src/video/cocoa/SDL_cocoapen.m
++++ b/src/video/cocoa/SDL_cocoapen.m
+@@ -76,7 +76,7 @@ static void Cocoa_HandlePenProximityEvent(SDL_CocoaWindowData *_data, NSEvent *e
+     const NSUInteger devid = [event deviceID];
+     const NSUInteger toolid = [event pointingDeviceID];
+ 
+-    if (event.enteringProximity) {  // new pen coming!
++    if ([event isEnteringProximity]) {  // new pen coming!
+         const NSPointingDeviceType devtype = [event pointingDeviceType];
+         const bool is_eraser = (devtype == NSPointingDeviceTypeEraser);
+         const bool is_pen = (devtype == NSPointingDeviceTypePen);
+diff --git a/src/video/cocoa/SDL_cocoavideo.h b/src/video/cocoa/SDL_cocoavideo.h
+index 75983c9..b243425 100644
+--- a/src/video/cocoa/SDL_cocoavideo.h
++++ b/src/video/cocoa/SDL_cocoavideo.h
+@@ -29,6 +29,8 @@
+ #include <IOKit/pwr_mgt/IOPMLib.h>
+ #include <Cocoa/Cocoa.h>
+ 
++#include "SDL_cocoacompat.h"
++
+ #include "../SDL_sysvideo.h"
+ 
+ #include "SDL_cocoaclipboard.h"
+diff --git a/src/video/cocoa/SDL_cocoavideo.m b/src/video/cocoa/SDL_cocoavideo.m
+index 77d8593..3514a6b 100644
+--- a/src/video/cocoa/SDL_cocoavideo.m
++++ b/src/video/cocoa/SDL_cocoavideo.m
+@@ -251,6 +251,7 @@ void Cocoa_VideoQuit(SDL_VideoDevice *_this)
+ // This function assumes that it's called from within an autorelease pool
+ SDL_SystemTheme Cocoa_GetSystemTheme(void)
+ {
++#if MAC_OS_X_VERSION_MAX_ALLOWED >= 101400
+     if (@available(macOS 10.14, *)) {
+         NSAppearance *appearance = [[NSApplication sharedApplication] effectiveAppearance];
+ 
+@@ -258,6 +259,7 @@ SDL_SystemTheme Cocoa_GetSystemTheme(void)
+             return SDL_SYSTEM_THEME_DARK;
+         }
+     }
++#endif
+     return SDL_SYSTEM_THEME_LIGHT;
+ }
+ 
+diff --git a/src/video/cocoa/SDL_cocoawindow.m b/src/video/cocoa/SDL_cocoawindow.m
+index 9dd5e74..c50e952 100644
+--- a/src/video/cocoa/SDL_cocoawindow.m
++++ b/src/video/cocoa/SDL_cocoawindow.m
+@@ -71,8 +71,35 @@
+ @interface NSWindow (SDL)
+ // This is available as of 10.13.2, but isn't in public headers
+ @property(nonatomic) NSRect mouseConfinementRect;
++// The call site is gated on the 10.13.2 AppKit version at runtime.
++- (NSRect)contentLayoutRect;
+ @end
+ 
++typedef void (^SDL3TimerBlock)(NSTimer *timer);
++
++@interface SDL3TimerTarget : NSObject
++@property(copy) SDL3TimerBlock block;
++- (void)fire:(NSTimer *)timer;
++@end
++
++@implementation SDL3TimerTarget
++- (void)fire:(NSTimer *)timer
++{
++    self.block(timer);
++}
++@end
++
++static NSTimer *Cocoa_CreateTimer(NSTimeInterval interval, BOOL repeats, SDL3TimerBlock block)
++{
++    SDL3TimerTarget *target = [SDL3TimerTarget new];
++    target.block = block;
++    return [NSTimer timerWithTimeInterval:interval
++                                  target:target
++                                selector:@selector(fire:)
++                                userInfo:nil
++                                 repeats:repeats];
++}
++
+ @interface SDL3Window : NSWindow <NSDraggingDestination>
+ // These are needed for borderless/fullscreen windows
+ - (BOOL)canBecomeKeyWindow;
+@@ -788,12 +815,10 @@ static NSCursor *Cocoa_GetDesiredCursor(void)
+         if (cdata) {
+             if (cdata->num_cursors > 1 && cdata->frames[cdata->current_frame].duration && !cdata->frameTimer) {
+                 const NSTimeInterval interval = cdata->frames[cdata->current_frame].duration * 0.001;
+-                cdata->frameTimer = [NSTimer timerWithTimeInterval:interval
+-                                                           repeats:NO
+-                                                             block:^(NSTimer *timer) {
+-                                                               cdata->frameTimer = nil;
+-                                                               Cocoa_IncrementCursorFrame();
+-                                                             }];
++                cdata->frameTimer = Cocoa_CreateTimer(interval, NO, ^(NSTimer *timer) {
++                    cdata->frameTimer = nil;
++                    Cocoa_IncrementCursorFrame();
++                });
+ 
+                 [[NSRunLoop currentRunLoop] addTimer:cdata->frameTimer forMode:NSRunLoopCommonModes];
+             }
+@@ -1142,12 +1167,10 @@ static NSCursor *Cocoa_GetDesiredCursor(void)
+ {
+     // We'll try to maintain 60 FPS during live resizing
+     const NSTimeInterval interval = 1.0 / 60.0;
+-    liveResizeTimer = [NSTimer scheduledTimerWithTimeInterval:interval
+-                                                      repeats:TRUE
+-                                                        block:^(NSTimer *unusedTimer)
++    liveResizeTimer = Cocoa_CreateTimer(interval, TRUE, ^(NSTimer *unusedTimer)
+     {
+         SDL_OnWindowLiveResizeUpdate(_data.window);
+-    }];
++    });
+ 
+     [[NSRunLoop currentRunLoop] addTimer:liveResizeTimer forMode:NSRunLoopCommonModes];
+ }
+@@ -2105,9 +2128,11 @@ static void Cocoa_SendMouseButtonClicks(SDL_Mouse *mouse, NSEvent *theEvent, SDL
+          * sending a window.) It will also need to use normalized window-
+          * relative coordinates via [touch locationInView:].
+          */
++#if MAC_OS_X_VERSION_MAX_ALLOWED >= 101200
+         if ([touch type] == NSTouchTypeDirect) {
+             continue;
+         }
++#endif
+ 
+         if (SDL_AddTouch(touchId, devtype, "") < 0) {
+             return;
+@@ -2267,30 +2292,29 @@ static void Cocoa_UpdateMouseFocus()
+     const NSPoint mouseLocation = [NSEvent mouseLocation];
+ 
+     // Find the topmost window under the pointer and send a motion event if it is an SDL window.
+-    [NSApp enumerateWindowsWithOptions:NSWindowListOrderedFrontToBack
+-                            usingBlock:^(NSWindow *nswin, BOOL *stop) {
+-                              NSRect r = [nswin contentRectForFrameRect:[nswin frame]];
+-                              if (NSPointInRect(mouseLocation, r)) {
+-                                  SDL_VideoDevice *vid = SDL_GetVideoDevice();
+-                                  SDL_Window *sdlwindow;
+-                                  for (sdlwindow = vid->windows; sdlwindow; sdlwindow = sdlwindow->next) {
+-                                      if (nswin == ((__bridge SDL_CocoaWindowData *)sdlwindow->internal).nswindow) {
+-                                          break;
+-                                      }
+-                                  }
+-                                  *stop = YES;
+-                                  if (sdlwindow) {
+-                                      SDL_CocoaVideoData *videodata = (__bridge SDL_CocoaVideoData *)vid->internal;
+-                                      int wx, wy;
+-                                      SDL_RelativeToGlobalForWindow(sdlwindow, sdlwindow->x, sdlwindow->y, &wx, &wy);
+-
+-                                      // Calculate the cursor coordinates relative to the window.
+-                                      const float dx = mouseLocation.x - wx;
+-                                      const float dy = (videodata.mainDisplayHeight - mouseLocation.y) - wy;
+-                                      SDL_SendMouseMotion(0, sdlwindow, SDL_GLOBAL_MOUSE_ID, false, dx, dy);
+-                                  }
+-                              }
+-                            }];
++    for (NSWindow *nswin in [NSApp orderedWindows]) {
++        NSRect r = [nswin contentRectForFrameRect:[nswin frame]];
++        if (NSPointInRect(mouseLocation, r)) {
++            SDL_VideoDevice *vid = SDL_GetVideoDevice();
++            SDL_Window *sdlwindow;
++            for (sdlwindow = vid->windows; sdlwindow; sdlwindow = sdlwindow->next) {
++                if (nswin == ((__bridge SDL_CocoaWindowData *)sdlwindow->internal).nswindow) {
++                    break;
++                }
++            }
++            if (sdlwindow) {
++                SDL_CocoaVideoData *videodata = (__bridge SDL_CocoaVideoData *)vid->internal;
++                int wx, wy;
++                SDL_RelativeToGlobalForWindow(sdlwindow, sdlwindow->x, sdlwindow->y, &wx, &wy);
++
++                // Calculate the cursor coordinates relative to the window.
++                const float dx = mouseLocation.x - wx;
++                const float dy = (videodata.mainDisplayHeight - mouseLocation.y) - wy;
++                SDL_SendMouseMotion(0, sdlwindow, SDL_GLOBAL_MOUSE_ID, false, dx, dy);
++            }
++            break;
++        }
++    }
+ }
+ 
+ static bool SetupWindowData(SDL_VideoDevice *_this, SDL_Window *window, NSWindow *nswindow, NSView *nsview)
+@@ -2510,7 +2534,9 @@ bool Cocoa_CreateWindow(SDL_VideoDevice *_this, SDL_Window *window, SDL_Properti
+ 
+             [nswindow setColorSpace:[NSColorSpace sRGBColorSpace]];
+ 
++#if MAC_OS_X_VERSION_MAX_ALLOWED >= 101200
+             [nswindow setTabbingMode:NSWindowTabbingModeDisallowed];
++#endif
+ 
+             // we put fullscreen desktop windows in their own Space, without a toggle button or menubar, later
+             if ((window->flags & SDL_WINDOW_RESIZABLE) && videodata.allow_spaces) {

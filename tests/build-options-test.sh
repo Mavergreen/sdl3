@@ -1,0 +1,20 @@
+#!/bin/sh
+# platform: host-agnostic
+set -eu
+HERE="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(cd "$HERE/.." && pwd)"
+. "$HERE/helpers/assert.sh"
+MAVERICKS_ROOT="$ROOT"; export MAVERICKS_ROOT
+. "$ROOT/build/lib.sh"
+CACHE="$(sdl_build_root)/build/CMakeCache.txt"
+a_file_exists "SDL was configured" "$CACHE"
+cache() { sed -n "s/^$1:BOOL=//p" "$CACHE"; }
+a_eq ON "$(cache SDL_SHARED)" "the product builds the shared library"
+a_eq OFF "$(cache SDL_STATIC)" "the product does not build a static library"
+for off in SDL_CAMERA SDL_DIALOG SDL_GPU SDL_METAL SDL_VULKAN SDL_HIDAPI_LIBUSB SDL_TEST_LIBRARY; do
+  a_eq OFF "$(cache "$off")" "$off is disabled"
+done
+for on in SDL_AUDIO SDL_VIDEO SDL_RENDER SDL_JOYSTICK SDL_HAPTIC SDL_HIDAPI SDL_POWER SDL_TRAY SDL_OPENGL; do
+  a_eq ON "$(cache "$on")" "$on is enabled"
+done
+a_done

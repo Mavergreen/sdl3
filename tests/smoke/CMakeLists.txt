@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.25)
+project(sdl3_mavericks_smoke C)
+find_package(SDL3 CONFIG REQUIRED)
+add_executable(sdl3-mavericks-smoke sdl3-smoke.c)
+target_link_libraries(sdl3-mavericks-smoke PRIVATE SDL3::SDL3-shared)
