@@ -11,6 +11,7 @@ Includes:
 - tray
 - HIDAPI/IOKit controllers
 - haptics
+- SDL2 API and ABI compatibility, via sdl2-compat
 
 Does not include:
 - Metal
