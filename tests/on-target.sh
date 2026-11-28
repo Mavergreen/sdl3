@@ -17,7 +17,7 @@ bad="$(find "$P/include" -type f ! -perm -004)"
 rc=0; out="$("$SMOKE")" || rc=$?
 [ "$rc" -eq 0 ] || fail "smoke exited $rc: $out"
 case "$out" in
-  "PASS video=cocoa audio=coreaudio renderer=opengl OpenGL=3.2 tray=yes audio_devices="*" joysticks="*) ;;
+  "PASS video=cocoa audio=coreaudio renderer=opengl OpenGL=3.2 tray=yes dialog=yes camera=coremedia audio_devices="*" joysticks="*" cameras="*" capture="*) ;;
   *) fail "unexpected smoke output: $out" ;;
 esac
 echo "PASS: on-target ($(sw_vers -productVersion), $V)"
