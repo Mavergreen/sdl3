@@ -10,8 +10,8 @@ SDL3_INSTALL_NAME=/usr/local/mavergreen/sdl3/lib/libSDL3.0.dylib
 sdl_mode() {
   case "${SDL_MODE:-}" in
     '') sh "$SHIPYARD/mavericks_mode.sh" ;;
-    native|cross) printf '%s\n' "$SDL_MODE" ;;
-    *) echo "sdl_mode: SDL_MODE must be native or cross, not '$SDL_MODE'" >&2; exit 2 ;;
+    mavericks|modern) printf '%s\n' "$SDL_MODE" ;;
+    *) echo "sdl_mode: SDL_MODE must be mavericks or modern, not '$SDL_MODE'" >&2; exit 2 ;;
   esac
 }
 

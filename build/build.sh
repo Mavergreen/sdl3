@@ -5,9 +5,7 @@ MAVERICKS_ROOT="${MAVERICKS_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"; export MA
 . "$MAVERICKS_ROOT/build/lib.sh"
 ROOT="$(sdl_build_root)"
 SRC="$(sh "$MAVERICKS_ROOT/build/fetch-sdl.sh")"
-PATCH="$MAVERICKS_ROOT/patches/mavericks.patch"
-(cd "$SRC" && patch --dry-run -p1 -F 0 < "$PATCH") >/dev/null || exit 1
-(cd "$SRC" && patch -p1 -F 0 < "$PATCH") >/dev/null || exit 1
+sh "$SHIPYARD/apply_patches.sh" "$SRC" "$MAVERICKS_ROOT/patches" >&2
 CLANG22="$(sh "$MAVERICKS_ROOT/build/fetch-clang22.sh")"
 SDK="$(sh "$SHIPYARD/fetch_sdk.sh")"
 SC="$(command -v shipyard-cmake || echo /usr/local/mavergreen/bin/shipyard-cmake)"
@@ -16,12 +14,13 @@ BUILD="$ROOT/build"
 OUT="$ROOT/out"
 rm -rf "$BUILD" "$OUT"
 COMMON="--no-default-config"
-LINK="--ld-path=$CLANG22/bin/ld64.lld -L$CLANG22/lib -Wl,-U,__availability_version_check -Wl,-hidden-lrecaulk -lobjc -framework CoreFoundation -framework Security -framework CoreServices"
+LINK="--ld-path=$CLANG22/bin/ld64.lld -L$CLANG22/lib -Wl,-hidden-lrecaulk -lobjc -framework CoreFoundation -framework Security -framework CoreServices"
 "$SC" -S "$SRC" -B "$BUILD" -G Ninja \
   -DCMAKE_TOOLCHAIN_FILE="$SY/MavericksToolchain.cmake" \
   -DMavericksShipyard_DIR="$SY" \
   -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_INSTALL_PREFIX="$OUT" \
+  -DSDL_RELOCATABLE=ON \
   -DCMAKE_OSX_ARCHITECTURES=x86_64 \
   -DCMAKE_OSX_DEPLOYMENT_TARGET=10.9 \
   -DCMAKE_OSX_SYSROOT="$SDK" \
