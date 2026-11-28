@@ -10,9 +10,10 @@ R="$ROOT/.github/workflows/release.yml"
 for needle in 'sh build/build.sh' 'sh build/build-updater.sh' 'sh packaging/build-pkg.sh' \
   'run-repo-tests.sh' 'tests/smoke/build.sh' 'tests/on-target.sh' 'sign_and_appcast.sh' \
   '--product sdl3' 'dist/sdl3-$V.pkg' 'dist/sdl3.xml' 'publish-release.yml@v1' \
-  'scan-for-key.yml@v1' 'mavericks-vm@v1'; do
+  'scan-for-key.yml@v1' 'mavericks-vm@v1' 'release-version.sh' 'check-release-version.sh'; do
   grep -q -- "$needle" "$R" || fail "release.yml lacks $needle"
 done
+grep -q 'needs: \[version-check, build, vm-test, scan\]' "$R" || fail "publish does not wait for version, VM acceptance and key scan"
 grep -q 'components/clang22/version' "$ROOT/.github/workflows/repackage-on-ingredient-bump.yml" || fail "clang22 bump is not watched"
 grep -q 'own-upstream-paths: UPSTREAM_VERSION' "$ROOT/.github/workflows/repackage-on-ingredient-bump.yml" || fail "upstream is not distinguished from repackage pins"
 grep -q 'components/sdl/sha256' "$ROOT/.github/workflows/pins-bot.yml" || fail "pins bot does not commit SDL's checksum"

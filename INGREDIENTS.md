@@ -7,6 +7,10 @@
 | clang22 toolchain and hidden `librecaulk.a` support | `components/clang22/version` | `Mavergreen/clang-22` releases | packaging-only release because shipped bytes can change |
 | Sparkle 1 updater framework | Shipyard's verified framework fetcher | owned by Shipyard | follows Shipyard |
 
+## Versioning
+
+- port
+
 ## Declared state
 
 - upstream: UPSTREAM_VERSION
@@ -14,7 +18,7 @@
 
 ## Conformance deviations
 
-None.
+- no-standalone:sdl3: the shared library keeps its installed identity for downstream packages, so only the package can satisfy its load path
 
 ## Link notes
 

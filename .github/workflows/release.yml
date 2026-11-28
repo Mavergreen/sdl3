@@ -25,11 +25,12 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  ver:
+  version-check:
     runs-on: ubuntu-latest
     outputs:
-      version: ${{ steps.ver.outputs.full }}
-      publish: ${{ steps.ver.outputs.release }}
+      version: ${{ steps.ver.outputs.version }}
+      publish: ${{ steps.ver.outputs.publish }}
+      mode: ${{ steps.ver.outputs.mode }}
     steps:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0, persist-credentials: false }
@@ -45,24 +46,27 @@ jobs:
           effective_local_release="$LOCAL_RELEASE"
           if [ "$RECONCILE" = true ]; then effective_local_release=true; fi
           mode="$(LOCAL_RELEASE="$effective_local_release" sh "$SHIPYARD_SCRIPTS/release-mode.sh")"
-          out="$(sh build/version.sh "$mode")"
-          full="$(printf '%s\n' "$out" | sed -n 's/^FULL=//p')"
-          rel="$(printf '%s\n' "$out" | sed -n 's/^RELEASE=//p')"
-          [ -n "$full" ] || { echo "::error::version.sh gave no FULL= line: $out"; exit 1; }
+          full="$(sh "$SHIPYARD_SCRIPTS/release-version.sh" --product sdl3 --mode "$mode")"
+          rel=no
           case "$GITHUB_EVENT_NAME:$GITHUB_REF" in
-            push:refs/heads/main|workflow_dispatch:*) : ;;
-            *) rel=no ;;
+            push:refs/heads/main|workflow_dispatch:*)
+              rel="$(sh "$SHIPYARD_SCRIPTS/check-release-version.sh" --shipping \
+                --product sdl3 --sha "$GITHUB_SHA" --mode "$mode")"
+              ;;
           esac
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ "$LOCAL_RELEASE" = true ]; then rel=yes; fi
           if [ "$rel" = yes ] && [ "$RECONCILE" = true ]; then
             digest="$(sh "$SHIPYARD_SCRIPTS/release-state.sh")"
             answer="$(sh "$SHIPYARD_SCRIPTS/release-needed.sh" --digest "$digest" --version "$full")"
             echo "release-needed: $answer"
             [ "$answer" = PUBLISH ] || rel=no
           fi
-          { echo "full=$full"; echo "release=$rel"; } >> "$GITHUB_OUTPUT"
+          sh "$SHIPYARD_SCRIPTS/check-release-version.sh" --product sdl3 --version "$full" \
+            --sha "$GITHUB_SHA" --publishing "$rel" --mode "$mode"
+          { echo "version=$full"; echo "publish=$rel"; echo "mode=$mode"; } >> "$GITHUB_OUTPUT"
 
   build:
-    needs: ver
+    needs: version-check
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -74,7 +78,7 @@ jobs:
       - name: Install the package-inspection tool
         run: command -v cpio || { sudo apt-get update -qq && sudo apt-get install -y -qq cpio; }
       - name: Pin the resolved package version
-        run: printf '%s\n' "${{ needs.ver.outputs.version }}" > VERSION
+        run: printf '%s\n' "${{ needs.version-check.outputs.version }}" > VERSION
       - name: Record the pre-build tree
         run: sh "$SHIPYARD_SCRIPTS/assert-tree-clean.sh" --record
       - name: Cross-build SDL3 for Mavericks
@@ -86,13 +90,13 @@ jobs:
       - name: Build the updater
         run: |
           set -eu
-          app="$(sh build/build-updater.sh "${{ needs.ver.outputs.version }}")"
+          app="$(sh build/build-updater.sh "${{ needs.version-check.outputs.version }}")"
           [ -x "$app/Contents/MacOS/sdl3-updater" ] || { echo "::error::no updater executable"; exit 1; }
           echo "APP=$app" >> "$GITHUB_ENV"
       - name: Package SDL3
         run: |
           set -eu
-          pkg="$(sh packaging/build-pkg.sh "$APP" "$PREFIX" "${{ needs.ver.outputs.version }}" dist)"
+          pkg="$(sh packaging/build-pkg.sh "$APP" "$PREFIX" "${{ needs.version-check.outputs.version }}" dist)"
           [ -f "$pkg" ] || { echo "::error::build-pkg.sh did not print a package"; exit 1; }
           echo "PKG=$pkg" >> "$GITHUB_ENV"
       - name: Run the repository tests
@@ -102,7 +106,7 @@ jobs:
       - name: Release notes
         run: |
           set -eu
-          V="${{ needs.ver.outputs.version }}"
+          V="${{ needs.version-check.outputs.version }}"
           sh "$SHIPYARD_SCRIPTS/release-notes.sh" --tag "$V" --version "$V" \
             --product SDL3 --min-os 10.9.5 --out dist/RELEASE_NOTES.md
           digest="$(sh "$SHIPYARD_SCRIPTS/release-state.sh")"
@@ -113,31 +117,31 @@ jobs:
           CL="$(sh build/fetch-clang22.sh)"
           { echo "LIPO=$CL/bin/llvm-lipo"; echo "OTOOL=$CL/bin/llvm-otool"; echo "NM=$CL/bin/llvm-nm"; } >> "$GITHUB_ENV"
       - name: Sign the package and write its feed
-        if: needs.ver.outputs.publish == 'yes'
+        if: needs.version-check.outputs.publish == 'yes'
         env:
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
           printenv SPARKLE_PRIVATE_KEY | grep -q . || { echo "::error::SPARKLE_PRIVATE_KEY is unavailable"; exit 1; }
-          V="${{ needs.ver.outputs.version }}"
+          V="${{ needs.version-check.outputs.version }}"
           sh "$SHIPYARD_SCRIPTS/sign_and_appcast.sh" --product sdl3 --feed-dir dist \
             --channel-title "SDL3 for Mavericks" --version "$V" \
             --pkg-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/$V/sdl3-$V.pkg" \
             --notes-file dist/RELEASE_NOTES.md --pkg "dist/sdl3-$V.pkg" --min-os 10.9.5
       - name: Unsigned stand-in feed
-        if: needs.ver.outputs.publish != 'yes'
-        run: sh "$SHIPYARD_SCRIPTS/stand-in-feeds.sh" dist "${{ needs.ver.outputs.version }}"
+        if: needs.version-check.outputs.publish != 'yes'
+        run: sh "$SHIPYARD_SCRIPTS/stand-in-feeds.sh" dist "${{ needs.version-check.outputs.version }}"
       - name: Artifact conformance
         run: |
           set -eu
-          facts="$(sh "$SHIPYARD_SCRIPTS/artifact-facts.sh" dist "${{ needs.ver.outputs.version }}")"
+          facts="$(sh "$SHIPYARD_SCRIPTS/artifact-facts.sh" dist "${{ needs.version-check.outputs.version }}")"
           printf '%s\n' "$facts" | sh "$SHIPYARD_SCRIPTS/check-artifact-conformance.sh"
       - name: The feed is an upgrade
-        if: needs.ver.outputs.publish == 'yes'
+        if: needs.version-check.outputs.publish == 'yes'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: sh "$SHIPYARD_SCRIPTS/assert_appcast_upgradeable.sh" --appcast dist/sdl3.xml --version "${{ needs.ver.outputs.version }}"
+        run: sh "$SHIPYARD_SCRIPTS/assert_appcast_upgradeable.sh" --appcast dist/sdl3.xml --version "${{ needs.version-check.outputs.version }}"
       - name: Build the smoke program for the Mavericks VM
         run: |
           set -eu
@@ -161,7 +165,7 @@ jobs:
         run: sh "$SHIPYARD_SCRIPTS/assert-tree-clean.sh"
 
   vm-test:
-    needs: [ver, build]
+    needs: [version-check, build]
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || startsWith(github.head_ref, 'renovate/')
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -180,7 +184,7 @@ jobs:
       - name: Install and exercise SDL3 on Mac OS X 10.9
         uses: Mavergreen/mavericks-vm@v1
         env:
-          SDL3_FULL_VERSION: ${{ needs.ver.outputs.version }}
+          SDL3_FULL_VERSION: ${{ needs.version-check.outputs.version }}
         with:
           image-key: ${{ secrets.MAVERICKS_VM_KEY }}
           envs: SDL3_FULL_VERSION
@@ -198,31 +202,35 @@ jobs:
             sh build/launch-updater.sh
 
   scan:
-    needs: [ver, build]
-    if: always() && needs.ver.outputs.publish == 'yes'
+    needs: [version-check, build]
+    if: always() && needs.version-check.outputs.publish == 'yes'
     permissions: { actions: read, contents: read }
     uses: Mavergreen/shipyard/.github/workflows/scan-for-key.yml@v1
     with: { artifact: sdl3 }
     secrets: { SPARKLE_PRIVATE_KEY: "${{ secrets.SPARKLE_PRIVATE_KEY }}" }
 
   publish:
-    needs: [ver, build, vm-test, scan]
-    if: needs.ver.outputs.publish == 'yes'
+    needs: [version-check, build, vm-test, scan]
+    if: needs.version-check.outputs.publish == 'yes'
     permissions: { contents: write }
     uses: Mavergreen/shipyard/.github/workflows/publish-release.yml@v1
-    with: { version: "${{ needs.ver.outputs.version }}", artifact: sdl3 }
+    with:
+      version: "${{ needs.version-check.outputs.version }}"
+      product: sdl3
+      release-mode: "${{ needs.version-check.outputs.mode }}"
+      artifact: sdl3
 
   retry:
-    needs: [ver, publish]
+    needs: [version-check, publish]
     if: always() && needs.publish.result == 'failure'
     permissions: { contents: read, actions: write }
     uses: Mavergreen/shipyard/.github/workflows/retry-release.yml@v1
-    with: { version: "${{ needs.ver.outputs.version }}" }
+    with: { version: "${{ needs.version-check.outputs.version }}" }
 
   required:
     name: required (release)
     if: always()
-    needs: [ver, build, vm-test, scan, publish, retry]
+    needs: [version-check, build, vm-test, scan, publish, retry]
     runs-on: ubuntu-latest
     steps:
       - uses: Mavergreen/shipyard/.github/actions/required-gate@v1
