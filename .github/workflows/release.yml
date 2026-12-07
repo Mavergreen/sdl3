@@ -54,6 +54,11 @@ jobs:
                 --product sdl3 --sha "$GITHUB_SHA" --mode "$mode")"
               ;;
           esac
+          if [ "$rel" = yes ] && [ "$mode" != local ] && git rev-parse -q --verify "refs/tags/$full" >/dev/null; then
+            mode=local
+            full="$(sh "$SHIPYARD_SCRIPTS/release-version.sh" --product sdl3 --mode "$mode")"
+            rel="$(sh "$SHIPYARD_SCRIPTS/check-release-version.sh" --shipping --product sdl3 --sha "$GITHUB_SHA" --mode "$mode")"
+          fi
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ "$LOCAL_RELEASE" = true ]; then rel=yes; fi
           if [ "$rel" = yes ] && [ "$RECONCILE" = true ]; then
             digest="$(sh "$SHIPYARD_SCRIPTS/release-state.sh")"
