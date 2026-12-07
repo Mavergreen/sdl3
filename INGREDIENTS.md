@@ -18,6 +18,10 @@
 - clang22: components/clang22/version
 - sdl2-compat: components/sdl2-compat/version
 
+## Trust
+
+- trust: none: library; no TLS
+
 ## Conformance deviations
 
 - standalone-install-name:*/sdl3/lib/libSDL3.0.dylib: programs link SDL3 by its installed path, so an update to the sdl3 product reaches them without a rebuild
