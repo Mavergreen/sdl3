@@ -12,7 +12,7 @@ on:
         type: boolean
         default: false
       reconcile:
-        description: "Set by the nightly reconcile backstop"
+        description: "Set by the nightly reconcile backstop; decided like a push (release-decision.sh)"
         type: boolean
         default: false
 
@@ -39,33 +39,16 @@ jobs:
         env:
           GITHUB_EVENT_NAME: ${{ github.event_name }}
           LOCAL_RELEASE: ${{ inputs.local_release }}
-          RECONCILE: ${{ inputs.reconcile }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          effective_local_release="$LOCAL_RELEASE"
-          if [ "$RECONCILE" = true ]; then effective_local_release=true; fi
-          mode="$(LOCAL_RELEASE="$effective_local_release" sh "$SHIPYARD_SCRIPTS/release-mode.sh")"
-          full="$(sh "$SHIPYARD_SCRIPTS/release-version.sh" --product sdl3 --mode "$mode")"
-          rel=no
-          case "$GITHUB_EVENT_NAME:$GITHUB_REF" in
-            push:refs/heads/main|workflow_dispatch:*)
-              rel="$(sh "$SHIPYARD_SCRIPTS/check-release-version.sh" --shipping \
-                --product sdl3 --sha "$GITHUB_SHA" --mode "$mode")"
-              ;;
-          esac
-          if [ "$rel" = yes ] && [ "$mode" != local ] && git rev-parse -q --verify "refs/tags/$full" >/dev/null; then
-            mode=local
-            full="$(sh "$SHIPYARD_SCRIPTS/release-version.sh" --product sdl3 --mode "$mode")"
-            rel="$(sh "$SHIPYARD_SCRIPTS/check-release-version.sh" --shipping --product sdl3 --sha "$GITHUB_SHA" --mode "$mode")"
-          fi
-          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ "$LOCAL_RELEASE" = true ]; then rel=yes; fi
-          if [ "$rel" = yes ] && [ "$RECONCILE" = true ]; then
-            digest="$(sh "$SHIPYARD_SCRIPTS/release-state.sh")"
-            answer="$(sh "$SHIPYARD_SCRIPTS/release-needed.sh" --digest "$digest" --version "$full")"
-            echo "release-needed: $answer"
-            [ "$answer" = PUBLISH ] || rel=no
-          fi
+          # spec: SKILL.md "A release is a declared state, not an event" -- one decision for push, dispatch
+          #       and reconcile alike (shipyard QUEUE 230, release-decision.sh)
+          sh "$SHIPYARD_SCRIPTS/release-decision.sh" --product sdl3 --repo "$GITHUB_REPOSITORY" > "$RUNNER_TEMP/decision"
+          echo "::notice title=release decision::$(tr '\n' ' ' < "$RUNNER_TEMP/decision")"   # an annotation shows before the run ends
+          cat "$RUNNER_TEMP/decision"
+          get() { sed -n "s/^$1=//p" "$RUNNER_TEMP/decision"; }
+          full="$(get version)"; rel="$(get publish)"; mode="$(get mode)"
           sh "$SHIPYARD_SCRIPTS/check-release-version.sh" --product sdl3 --version "$full" \
             --sha "$GITHUB_SHA" --publishing "$rel" --mode "$mode"
           { echo "version=$full"; echo "publish=$rel"; echo "mode=$mode"; } >> "$GITHUB_OUTPUT"
