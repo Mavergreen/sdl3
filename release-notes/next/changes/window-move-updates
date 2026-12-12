@@ -1,0 +1,1 @@
+Dragging a window on Mac OS X 10.9 now keeps its contents updating, as SDL 3.4.22 does on later macOS.
