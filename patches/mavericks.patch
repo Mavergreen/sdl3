@@ -496,7 +496,7 @@ index 77d8593..3514a6b 100644
  }
  
 diff --git a/src/video/cocoa/SDL_cocoawindow.m b/src/video/cocoa/SDL_cocoawindow.m
-index 9dd5e74..c50e952 100644
+index 0fee2fb..6bd84a9 100644
 --- a/src/video/cocoa/SDL_cocoawindow.m
 +++ b/src/video/cocoa/SDL_cocoawindow.m
 @@ -71,8 +71,35 @@
@@ -552,7 +552,22 @@ index 9dd5e74..c50e952 100644
  
                  [[NSRunLoop currentRunLoop] addTimer:cdata->frameTimer forMode:NSRunLoopCommonModes];
              }
-@@ -1142,12 +1167,10 @@ static NSCursor *Cocoa_GetDesiredCursor(void)
+@@ -827,12 +852,10 @@ static NSCursor *Cocoa_GetDesiredCursor(void)
+     liveResizeTimer = nil;
+ 
+     const NSTimeInterval interval = 1.0 / 60.0;
+-    moveTimer = [NSTimer timerWithTimeInterval:interval
+-                                       repeats:TRUE
+-                                         block:^(NSTimer *unusedTimer)
++    moveTimer = Cocoa_CreateTimer(interval, TRUE, ^(NSTimer *unusedTimer)
+     {
+         SDL_OnWindowLiveResizeUpdate(self->_data.window);
+-    }];
++    });
+     [[NSRunLoop currentRunLoop] addTimer:moveTimer forMode:@"_NSMoveTimerRunLoopMode"];
+ 
+     center = [NSNotificationCenter defaultCenter];
+@@ -1158,12 +1181,10 @@ static NSCursor *Cocoa_GetDesiredCursor(void)
  {
      // We'll try to maintain 60 FPS during live resizing
      const NSTimeInterval interval = 1.0 / 60.0;
@@ -567,7 +582,7 @@ index 9dd5e74..c50e952 100644
  
      [[NSRunLoop currentRunLoop] addTimer:liveResizeTimer forMode:NSRunLoopCommonModes];
  }
-@@ -2105,9 +2128,11 @@ static void Cocoa_SendMouseButtonClicks(SDL_Mouse *mouse, NSEvent *theEvent, SDL
+@@ -2124,9 +2145,11 @@ static void Cocoa_SendMouseButtonClicks(SDL_Mouse *mouse, NSEvent *theEvent, SDL
           * sending a window.) It will also need to use normalized window-
           * relative coordinates via [touch locationInView:].
           */
@@ -579,7 +594,7 @@ index 9dd5e74..c50e952 100644
  
          if (SDL_AddTouch(touchId, devtype, "") < 0) {
              return;
-@@ -2267,30 +2292,29 @@ static void Cocoa_UpdateMouseFocus()
+@@ -2286,30 +2309,29 @@ static void Cocoa_UpdateMouseFocus()
      const NSPoint mouseLocation = [NSEvent mouseLocation];
  
      // Find the topmost window under the pointer and send a motion event if it is an SDL window.
@@ -633,7 +648,7 @@ index 9dd5e74..c50e952 100644
  }
  
  static bool SetupWindowData(SDL_VideoDevice *_this, SDL_Window *window, NSWindow *nswindow, NSView *nsview)
-@@ -2510,7 +2534,9 @@ bool Cocoa_CreateWindow(SDL_VideoDevice *_this, SDL_Window *window, SDL_Properti
+@@ -2529,7 +2551,9 @@ bool Cocoa_CreateWindow(SDL_VideoDevice *_this, SDL_Window *window, SDL_Properti
  
              [nswindow setColorSpace:[NSColorSpace sRGBColorSpace]];
  
