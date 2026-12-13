@@ -13,5 +13,5 @@ v=$(tr -d ' \t\n' < "$MAVERICKS_ROOT/UPSTREAM_VERSION")
 printf '%s-mavericks.%s\n' "$v" "${MAVERICKS_PORT_REVISION:-1}"
 EOF
 chmod +x "$T/shipyard/version.sh"
-a_eq "3.4.20-mavericks.7" "$(SHIPYARD_SCRIPTS="$T/shipyard" MAVERICKS_PORT_REVISION=7 sh "$ROOT/build/version.sh")" "version derives from the upstream pin and port revision"
+a_eq "$(tr -d ' \t\n' < "$ROOT/UPSTREAM_VERSION")-mavericks.7" "$(SHIPYARD_SCRIPTS="$T/shipyard" MAVERICKS_PORT_REVISION=7 sh "$ROOT/build/version.sh")" "version derives from the upstream pin and port revision"
 a_done
