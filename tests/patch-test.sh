@@ -15,6 +15,8 @@ sh "$SHIPYARD/apply_patches.sh" "$SRC" "$ROOT/patches" >/dev/null
 ! grep -q 'Cocoa_CreateTimer\|Cocoa_SetStatusItem\|kIOHIDTransportUSBValue "USB"\|kAudioChannelLayoutTag_WAVE_6_1 (' \
   "$SRC/src/video/cocoa/SDL_cocoawindow.m" "$SRC/src/tray/cocoa/SDL_tray.m" "$SRC/src/hidapi/mac/hid.c" "$SRC/src/audio/coreaudio/SDL_coreaudio.m" \
   || _a_fail "the patch still carries a back-fill that Recaulk provides"
+! grep -q 'MAC_OS_X_VERSION_MAX_ALLOWED >= 101400' "$SRC/src/video/cocoa/SDL_cocoaevents.m" "$SRC/src/video/cocoa/SDL_cocoavideo.m" \
+  || _a_fail "the patch still guards effectiveAppearance, which Recaulk provides"
 grep -q 'MAC_OS_X_VERSION_MAX_ALLOWED >= 101500' "$SRC/src/camera/coremedia/SDL_camera_coremedia.m" \
   || _a_fail "the camera patch did not guard the 10.15 device discovery"
 grep -q 'MAC_OS_X_VERSION_MAX_ALLOWED >= 110000' "$SRC/src/dialog/cocoa/SDL_cocoadialog.m" \

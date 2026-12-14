@@ -13,7 +13,7 @@ SDK="$(sh "$SHIPYARD/fetch_sdk.sh")"
 VIEW="$(sh "$MAVERICKS_ROOT/build/sdk-view.sh" "$SDK")"
 RECAULK="$(sh "$MAVERICKS_ROOT/build/fetch-recaulk.sh")"
 # spec: INGREDIENTS.md "SDK view" -- the Objective-C methods 10.9 lacks come from Recaulk's providers, one gate and one root per group
-OBJC_GROUPS="timer status_item application_windows touch"
+OBJC_GROUPS="timer status_item application_windows touch appearance"
 PROVIDERS=""; ROOTS=""
 for g in $OBJC_GROUPS; do
   PROVIDERS="$PROVIDERS -DRECAULK_OBJC_PROVIDER_$g"

@@ -14,7 +14,8 @@ rm -rf "$OUT"
 "$R/bin/recaulk-materialize" --sdk "$SDK" --out "$OUT" \
   --recipe appkit-event-v5 \
   --recipe appkit-window-v8 \
-  --recipe appkit-application-v4 \
+  --recipe appkit-application-v6 \
+  --recipe appkit-appearance-name-v2 \
   --recipe appkit-cell-properties-v5 \
   --recipe appkit-alert-style-v1 \
   --recipe appkit-menuitem-v2 \
@@ -22,6 +23,7 @@ rm -rf "$OUT"
   --recipe appkit-statusitem-v1 \
   --recipe appkit-touch-v1 \
   --recipe foundation-array-generics-v2 \
+  --recipe foundation-string-contains-v1 \
   --recipe foundation-timer-v3 \
   --recipe coreaudio-types-v1 \
   --recipe iokit-hidkeys-v1 >&2

@@ -31,7 +31,7 @@ case "$LINK_FLAGS" in
   *"-Wl,-load_hidden,"*/lib/librecaulk-objc.a*) ;;
   *) _a_fail "SDL3 does not link Recaulk's Objective-C providers hidden" ;;
 esac
-for g in timer status_item application_windows touch; do
+for g in timer status_item application_windows touch appearance; do
   case " $OBJC_FLAGS " in *" -DRECAULK_OBJC_PROVIDER_$g "*) ;; *) _a_fail "the $g provider gate is not defined" ;; esac
   case " $LINK_FLAGS " in *" -Wl,-u,___recaulk_objc_activate_$g "*) ;; *) _a_fail "the $g provider is not rooted" ;; esac
 done

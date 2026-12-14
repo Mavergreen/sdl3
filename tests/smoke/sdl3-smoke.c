@@ -127,6 +127,7 @@ int main(void)
         { "NSStatusItem", "button", 0 },
         { "NSApplication", "enumerateWindowsWithOptions:usingBlock:", 0 },
         { "NSTouch", "type", 0 },
+        { "NSApplication", "effectiveAppearance", 0 },
     };
     for (size_t i = 0; i < SDL_arraysize(methods); i++) {
         Class c = objc_getClass(methods[i].cls);

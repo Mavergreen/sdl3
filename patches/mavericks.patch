@@ -136,42 +136,6 @@ index 535ea04..aa12daa 100644
                      NSUInteger len = [type lengthOfBytesUsingEncoding:NSUTF8StringEncoding] + 1;
                      SDL_memcpy(strPtr, [type UTF8String], len);
                      new_mime_types[i++] = strPtr;
-diff --git a/src/video/cocoa/SDL_cocoaevents.m b/src/video/cocoa/SDL_cocoaevents.m
-index 5d561db..97e886c 100644
---- a/src/video/cocoa/SDL_cocoaevents.m
-+++ b/src/video/cocoa/SDL_cocoaevents.m
-@@ -181,10 +181,14 @@ static void Cocoa_DispatchEvent(NSEvent *theEvent)
-                        name:NSCurrentLocaleDidChangeNotification
-                      object:nil];
- 
--        [NSApp addObserver:self
--                forKeyPath:@"effectiveAppearance"
--                   options:NSKeyValueObservingOptionInitial
--                   context:nil];
-+#if MAC_OS_X_VERSION_MAX_ALLOWED >= 101400
-+        if (@available(macOS 10.14, *)) {
-+            [NSApp addObserver:self
-+                    forKeyPath:@"effectiveAppearance"
-+                       options:NSKeyValueObservingOptionInitial
-+                       context:nil];
-+        }
-+#endif
-     }
- 
-     return self;
-@@ -198,7 +202,11 @@ static void Cocoa_DispatchEvent(NSEvent *theEvent)
-     [center removeObserver:self name:NSApplicationDidBecomeActiveNotification object:nil];
-     [center removeObserver:self name:NSApplicationDidChangeScreenParametersNotification object:nil];
-     [center removeObserver:self name:NSCurrentLocaleDidChangeNotification object:nil];
--    [NSApp removeObserver:self forKeyPath:@"effectiveAppearance"];
-+#if MAC_OS_X_VERSION_MAX_ALLOWED >= 101400
-+    if (@available(macOS 10.14, *)) {
-+        [NSApp removeObserver:self forKeyPath:@"effectiveAppearance"];
-+    }
-+#endif
- 
-     // Remove our URL event handler only if we set it
-     if ([NSApp delegate] == self) {
 diff --git a/src/video/cocoa/SDL_cocoamodes.m b/src/video/cocoa/SDL_cocoamodes.m
 index 700e700..dd2c2fc 100644
 --- a/src/video/cocoa/SDL_cocoamodes.m
@@ -208,26 +172,6 @@ index 700e700..dd2c2fc 100644
  }
  
  static bool Cocoa_GetUsableBounds(CGDirectDisplayID displayID, SDL_Rect *rect)
-diff --git a/src/video/cocoa/SDL_cocoavideo.m b/src/video/cocoa/SDL_cocoavideo.m
-index 77d8593..3514a6b 100644
---- a/src/video/cocoa/SDL_cocoavideo.m
-+++ b/src/video/cocoa/SDL_cocoavideo.m
-@@ -251,6 +251,7 @@ void Cocoa_VideoQuit(SDL_VideoDevice *_this)
- // This function assumes that it's called from within an autorelease pool
- SDL_SystemTheme Cocoa_GetSystemTheme(void)
- {
-+#if MAC_OS_X_VERSION_MAX_ALLOWED >= 101400
-     if (@available(macOS 10.14, *)) {
-         NSAppearance *appearance = [[NSApplication sharedApplication] effectiveAppearance];
- 
-@@ -258,6 +259,7 @@ SDL_SystemTheme Cocoa_GetSystemTheme(void)
-             return SDL_SYSTEM_THEME_DARK;
-         }
-     }
-+#endif
-     return SDL_SYSTEM_THEME_LIGHT;
- }
- 
 diff --git a/src/video/cocoa/SDL_cocoawindow.m b/src/video/cocoa/SDL_cocoawindow.m
 index 0fee2fb..e13df91 100644
 --- a/src/video/cocoa/SDL_cocoawindow.m

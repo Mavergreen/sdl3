@@ -55,24 +55,24 @@ SDL's Apple-platform sources use names the 10.9 SDK lacks: AppKit's
 (`NSEventType*`, `NSWindowStyleMask*`, `NSControlStateValue*`, `NSAlertStyle*`,
 `NSPointingDeviceType*`, `NSEventButtonMask*`, `NSEventSubtype*`,
 `NSPasteboardType`, `NSTouchTypeDirect`, `NSMenuItem.enabled`,
-`NSEvent.enteringProximity`, `NSWindow.contentLayoutRect`), Foundation's
-(`NSArray<...>`), CoreAudio's (`kAudioChannelLayoutTag_WAVE_6_1` and `_7_1`) and
+`NSEvent.enteringProximity`, `NSWindow.contentLayoutRect`, `NSAppearance.name`),
+Foundation's (`NSArray<...>`, `containsString:`), CoreAudio's (`kAudioChannelLayoutTag_WAVE_6_1` and `_7_1`) and
 IOKit's (`kIOHIDTransport*Value`). They come from Recaulk, not from this repo's
 patch: `build/sdk-view.sh` runs the pinned Recaulk's `recaulk-materialize` over
 the pinned SDK with the recipes listed there, and the C and Objective-C sources
 compile through its `-ivfsoverlay`. The recipes declare the newer names with
 10.9's values, so code that uses only names compiles to the same instructions.
 
-Four Objective-C methods SDL calls are not on 10.9 at all:
+Five Objective-C methods SDL calls are not on 10.9 at all:
 `+[NSTimer timerWithTimeInterval:repeats:block:]`, `-[NSStatusItem button]`,
-`-[NSApplication enumerateWindowsWithOptions:usingBlock:]` and
-`-[NSTouch type]`. Recaulk's providers add them when SDL3 loads, only where the
+`-[NSApplication enumerateWindowsWithOptions:usingBlock:]`, `-[NSTouch type]`
+and `-[NSApplication effectiveAppearance]`. Recaulk's providers add them when SDL3 loads, only where the
 running macOS lacks them. `build/build.sh` defines each group's
 `RECAULK_OBJC_PROVIDER_<group>` (`timer`, `status_item`, `application_windows`,
-`touch`), roots it with `-Wl,-u,___recaulk_objc_activate_<group>`, and links
+`touch`, `appearance`), roots it with `-Wl,-u,___recaulk_objc_activate_<group>`, and links
 `librecaulk-objc.a` hidden, so no Recaulk symbol joins SDL3's ABI. The archive
 pins the dylib that links it, so the methods stay valid if a program unloads
-SDL3. The smoke test checks on the running Mac that all four methods exist.
+SDL3. The smoke test checks on the running Mac that all five methods exist.
 A name or method SDL needs that Recaulk lacks goes to Recaulk, not into this
 repo's patch.
 
