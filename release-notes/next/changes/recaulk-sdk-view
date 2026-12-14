@@ -1,0 +1,1 @@
+SDL3 is unchanged for programs that use it, and now builds its Cocoa code with Recaulk's AppKit names instead of its own copies.

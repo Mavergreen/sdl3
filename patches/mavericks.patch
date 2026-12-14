@@ -111,7 +111,7 @@ index 33fb754..00aaf02 100644
  }
  
 diff --git a/src/tray/cocoa/SDL_tray.m b/src/tray/cocoa/SDL_tray.m
-index 39442e4..f0a97d3 100644
+index 39442e4..2e41abe 100644
 --- a/src/tray/cocoa/SDL_tray.m
 +++ b/src/tray/cocoa/SDL_tray.m
 @@ -25,6 +25,8 @@
@@ -206,17 +206,8 @@ index 39442e4..f0a97d3 100644
      }
  }
  
-@@ -446,7 +466,7 @@ bool SDL_GetTrayEntryEnabled(SDL_TrayEntry *entry)
-         return false;
-     }
- 
--    return entry->nsitem.enabled;
-+    return [entry->nsitem isEnabled];
- }
- 
- void SDL_SetTrayEntryCallback(SDL_TrayEntry *entry, SDL_TrayCallback callback, void *userdata)
 diff --git a/src/video/cocoa/SDL_cocoaclipboard.m b/src/video/cocoa/SDL_cocoaclipboard.m
-index 535ea04..3cb64ab 100644
+index 535ea04..aa12daa 100644
 --- a/src/video/cocoa/SDL_cocoaclipboard.m
 +++ b/src/video/cocoa/SDL_cocoaclipboard.m
 @@ -26,7 +26,11 @@
@@ -231,27 +222,9 @@ index 535ea04..3cb64ab 100644
  
  @interface Cocoa_PasteboardDataProvider : NSObject<NSPasteboardItemDataProvider>
  {
-@@ -78,7 +82,7 @@ static void *GetTextURIsFromURLs(NSPasteboard *pasteboard, size_t *size)
- {
-     @autoreleasepool {
-         NSDictionary *options = @{NSPasteboardURLReadingFileURLsOnlyKey: @YES};
--        NSArray<NSURL *> *urls = [pasteboard readObjectsForClasses:@[[NSURL class]] options:options];
-+        NSArray *urls = [pasteboard readObjectsForClasses:@[[NSURL class]] options:options];
-         NSMutableString *string = [NSMutableString string];
- 
-         for (NSURL *url in urls) {
-@@ -132,13 +136,14 @@ static char **GetMimeTypes(int *pnformats)
-     int formatsSz = 0;
-     NSDictionary *options = @{NSPasteboardURLReadingFileURLsOnlyKey : @YES};
-     const bool has_urls = [pasteboard canReadObjectForClasses:@[ [NSURL class] ] options:options];
--    NSArray<NSPasteboardItem *> *items = [pasteboard pasteboardItems];
-+    NSArray *items = [pasteboard pasteboardItems];
-     bool has_text_uri = false;
-     NSUInteger nitems = [items count];
-     if (nitems > 0) {
+@@ -139,6 +143,7 @@ static char **GetMimeTypes(int *pnformats)
          for (NSPasteboardItem *item in items) {
--            NSArray<NSString *> *types = [item types];
-+            NSArray *types = [item types];
+             NSArray<NSString *> *types = [item types];
              for (NSString *type in types) {
 +#if MAC_OS_X_VERSION_MAX_ALLOWED >= 110000
                  if (@available(macOS 11.0, *)) {
@@ -276,12 +249,9 @@ index 535ea04..3cb64ab 100644
                  NSUInteger len = [type lengthOfBytesUsingEncoding:NSUTF8StringEncoding] + 1;
                  formatsSz += len;
                  ++nformats;
-@@ -169,8 +186,9 @@ static char **GetMimeTypes(int *pnformats)
-             int i = 0;
-             char *strPtr = (char *)(new_mime_types + nformats + 1);
+@@ -171,6 +188,7 @@ static char **GetMimeTypes(int *pnformats)
              for (NSPasteboardItem *item in items) {
--                NSArray<NSString *> *types = [item types];
-+                NSArray *types = [item types];
+                 NSArray<NSString *> *types = [item types];
                  for (NSString *type in types) {
 +#if MAC_OS_X_VERSION_MAX_ALLOWED >= 110000
                      if (@available(macOS 11.0, *)) {
@@ -306,45 +276,18 @@ index 535ea04..3cb64ab 100644
                      new_mime_types[i++] = strPtr;
 diff --git a/src/video/cocoa/SDL_cocoacompat.h b/src/video/cocoa/SDL_cocoacompat.h
 new file mode 100644
-index 0000000..b99b00b
+index 0000000..a9c35c1
 --- /dev/null
 +++ b/src/video/cocoa/SDL_cocoacompat.h
-@@ -0,0 +1,67 @@
-+/* Throwaway spike shim: map the AppKit 10.12 naming refresh to the
-+   equivalent names exposed by the Mac OS X 10.9 SDK. */
+@@ -0,0 +1,25 @@
++/* The AppKit names the 10.9 SDK lacks and Recaulk's SDK view does not yet
++   declare. Each goes when a Recaulk recipe declares it. */
 +#ifndef SDL_cocoacompat_h_
 +#define SDL_cocoacompat_h_
 +
 +#include <AvailabilityMacros.h>
 +
 +#if MAC_OS_X_VERSION_MAX_ALLOWED < 101200
-+#define NSEventTypeLeftMouseDown NSLeftMouseDown
-+#define NSEventTypeLeftMouseUp NSLeftMouseUp
-+#define NSEventTypeRightMouseDown NSRightMouseDown
-+#define NSEventTypeRightMouseUp NSRightMouseUp
-+#define NSEventTypeMouseMoved NSMouseMoved
-+#define NSEventTypeLeftMouseDragged NSLeftMouseDragged
-+#define NSEventTypeRightMouseDragged NSRightMouseDragged
-+#define NSEventTypeMouseEntered NSMouseEntered
-+#define NSEventTypeMouseExited NSMouseExited
-+#define NSEventTypeKeyDown NSKeyDown
-+#define NSEventTypeKeyUp NSKeyUp
-+#define NSEventTypeFlagsChanged NSFlagsChanged
-+#define NSEventTypeApplicationDefined NSApplicationDefined
-+#define NSEventTypeScrollWheel NSScrollWheel
-+#define NSEventTypeTabletPoint NSTabletPoint
-+#define NSEventTypeTabletProximity NSTabletProximity
-+#define NSEventTypeOtherMouseDown NSOtherMouseDown
-+#define NSEventTypeOtherMouseUp NSOtherMouseUp
-+#define NSEventTypeOtherMouseDragged NSOtherMouseDragged
-+
-+#define NSEventMaskAny NSAnyEventMask
-+
-+#define NSEventModifierFlagCapsLock NSAlphaShiftKeyMask
-+#define NSEventModifierFlagControl NSControlKeyMask
-+#define NSEventModifierFlagOption NSAlternateKeyMask
-+#define NSEventModifierFlagCommand NSCommandKeyMask
-+
 +#define NSPointingDeviceTypePen NSPenPointingDevice
 +#define NSPointingDeviceTypeEraser NSEraserPointingDevice
 +
@@ -358,22 +301,7 @@ index 0000000..b99b00b
 +#define NSEventSubtypeTabletPoint NSTabletPointEventSubtype
 +#define NSEventSubtypeTabletProximity NSTabletProximityEventSubtype
 +
-+#define NSWindowStyleMaskBorderless NSBorderlessWindowMask
-+#define NSWindowStyleMaskTitled NSTitledWindowMask
-+#define NSWindowStyleMaskClosable NSClosableWindowMask
-+#define NSWindowStyleMaskMiniaturizable NSMiniaturizableWindowMask
-+#define NSWindowStyleMaskResizable NSResizableWindowMask
-+#define NSWindowStyleMaskFullScreen NSFullScreenWindowMask
-+#define NSWindowCollectionBehaviorFullScreenNone ((NSWindowCollectionBehavior)(1U << 9))
-+
 +typedef NSString *NSPasteboardType;
-+
-+#define NSControlStateValueOff NSOffState
-+#define NSControlStateValueOn NSOnState
-+
-+#define NSAlertStyleCritical NSCriticalAlertStyle
-+#define NSAlertStyleWarning NSWarningAlertStyle
-+#define NSAlertStyleInformational NSInformationalAlertStyle
 +#endif
 +
 +#endif
@@ -449,19 +377,6 @@ index 700e700..dd2c2fc 100644
  }
  
  static bool Cocoa_GetUsableBounds(CGDirectDisplayID displayID, SDL_Rect *rect)
-diff --git a/src/video/cocoa/SDL_cocoapen.m b/src/video/cocoa/SDL_cocoapen.m
-index 91429ae..b6f255c 100644
---- a/src/video/cocoa/SDL_cocoapen.m
-+++ b/src/video/cocoa/SDL_cocoapen.m
-@@ -76,7 +76,7 @@ static void Cocoa_HandlePenProximityEvent(SDL_CocoaWindowData *_data, NSEvent *e
-     const NSUInteger devid = [event deviceID];
-     const NSUInteger toolid = [event pointingDeviceID];
- 
--    if (event.enteringProximity) {  // new pen coming!
-+    if ([event isEnteringProximity]) {  // new pen coming!
-         const NSPointingDeviceType devtype = [event pointingDeviceType];
-         const bool is_eraser = (devtype == NSPointingDeviceTypeEraser);
-         const bool is_pen = (devtype == NSPointingDeviceTypePen);
 diff --git a/src/video/cocoa/SDL_cocoavideo.h b/src/video/cocoa/SDL_cocoavideo.h
 index 75983c9..b243425 100644
 --- a/src/video/cocoa/SDL_cocoavideo.h

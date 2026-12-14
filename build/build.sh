@@ -8,6 +8,7 @@ SRC="$(sh "$MAVERICKS_ROOT/build/fetch-sdl.sh")"
 sh "$SHIPYARD/apply_patches.sh" "$SRC" "$MAVERICKS_ROOT/patches" >&2
 CLANG22="$(sh "$MAVERICKS_ROOT/build/fetch-clang22.sh")"
 SDK="$(sh "$SHIPYARD/fetch_sdk.sh")"
+VIEW="$(sh "$MAVERICKS_ROOT/build/sdk-view.sh" "$SDK")"
 SC="$(command -v shipyard-cmake || echo /usr/local/mavergreen/bin/shipyard-cmake)"
 SY="$(dirname "$SHIPYARD")"
 BUILD="$ROOT/build"
@@ -31,7 +32,7 @@ LINK="--ld-path=$CLANG22/bin/ld64.lld -L$CLANG22/lib -Wl,-hidden-lrecaulk -lobjc
   -DCMAKE_OBJC_COMPILER="$CLANG22/bin/clang" \
   -DCMAKE_OBJC_COMPILER_TARGET=x86_64-apple-macos10.9 \
   -DCMAKE_C_FLAGS="$COMMON" \
-  -DCMAKE_OBJC_FLAGS="$COMMON" \
+  -DCMAKE_OBJC_FLAGS="$COMMON -ivfsoverlay $VIEW" \
   -DCMAKE_SHARED_LINKER_FLAGS="$LINK" \
   -DCMAKE_EXE_LINKER_FLAGS="$LINK" \
   -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TEST_LIBRARY=OFF -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF \

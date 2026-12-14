@@ -6,6 +6,7 @@
 | sdl2-compat source (SDL2's API over this SDL3) | `components/sdl2-compat/version`, official asset digest in `components/sdl2-compat/sha256` | stable `libsdl-org/sdl2-compat` GitHub releases; pins bot writes the digest | packaging-only release |
 | MacOSX10.9 SDK, CMake modules, compatibility and packaging guards | `Mavergreen/shipyard@v1` | GitHub Actions tag | follows Shipyard; no local pin moves |
 | clang22 toolchain and hidden `librecaulk.a` support | `components/clang22/version` | `Mavergreen/clang-22` releases | packaging-only release because shipped bytes can change |
+| Recaulk SDK view (`recaulk-materialize` and its recipes) | `components/recaulk/version` | `Mavergreen/recaulk` releases, through Shipyard's shared preset | packaging-only release; the view only renames, so shipped bytes stay the same |
 | Sparkle 1 updater framework | Shipyard's verified framework fetcher | owned by Shipyard | follows Shipyard |
 
 ## Versioning
@@ -17,6 +18,7 @@
 - upstream: UPSTREAM_VERSION
 - clang22: components/clang22/version
 - sdl2-compat: components/sdl2-compat/version
+- recaulk: components/recaulk/version
 
 ## Trust
 
@@ -46,6 +48,20 @@ makes it load the `libSDL3.0.dylib` in its own directory first, because 10.9's
 `sdl2-compat.pc` and `sdl2-config` are made relocatable after install, and its
 `SDL2main` stub and `SDL2_test` helper are left out like SDL3's static
 libraries.
+
+## SDK view
+
+SDL's Cocoa sources use AppKit and Foundation names the 10.9 SDK lacks
+(`NSEventType*`, `NSWindowStyleMask*`, `NSControlStateValue*`, `NSAlertStyle*`,
+`NSArray<...>`, `NSMenuItem.enabled`, `NSEvent.enteringProximity`). They come
+from Recaulk, not from this repo's patch: `build/sdk-view.sh` runs the pinned
+Recaulk's `recaulk-materialize` over the pinned SDK with the recipes
+`appkit-event-v3`, `appkit-window-v6`, `appkit-cell-properties-v5`,
+`appkit-alert-style-v1`, `appkit-menuitem-v2` and `foundation-array-generics-v2`,
+and the Objective-C sources compile through its `-ivfsoverlay`. The recipes
+declare the newer names with 10.9's values, so the dylib is byte-identical to
+one built with the old per-repo defines. `SDL_cocoacompat.h` keeps only the names
+no Recaulk recipe declares yet; each goes when one does.
 
 ## Build and runtime verification
 

@@ -19,4 +19,8 @@ done
 for on in SDL_AUDIO SDL_VIDEO SDL_RENDER SDL_JOYSTICK SDL_HAPTIC SDL_HIDAPI SDL_POWER SDL_TRAY SDL_OPENGL SDL_CAMERA SDL_DIALOG; do
   a_eq ON "$(cache "$on")" "$on is enabled"
 done
+case "$(sed -n 's/^CMAKE_OBJC_FLAGS:STRING=//p' "$CACHE")" in
+  *"-ivfsoverlay "*/sdk-view/overlay.json*) ;;
+  *) _a_fail "the Cocoa sources do not compile through Recaulk's SDK view" ;;
+esac
 a_done
