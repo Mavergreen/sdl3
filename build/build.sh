@@ -3,6 +3,8 @@
 set -eu
 MAVERICKS_ROOT="${MAVERICKS_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"; export MAVERICKS_ROOT
 . "$MAVERICKS_ROOT/build/lib.sh"
+# spec: INGREDIENTS.md "Build and runtime verification" -- sdl2-compat stamps __DATE__ and __TIME__, which clang takes from SOURCE_DATE_EPOCH
+SOURCE_DATE_EPOCH="$(sh "$SHIPYARD/source-date-epoch.sh")"; export SOURCE_DATE_EPOCH
 ROOT="$(sdl_build_root)"
 SRC="$(sh "$MAVERICKS_ROOT/build/fetch-sdl.sh")"
 sh "$SHIPYARD/apply_patches.sh" "$SRC" "$MAVERICKS_ROOT/patches" >&2
@@ -38,7 +40,7 @@ LINK="--ld-path=$CLANG22/bin/ld64.lld -L$CLANG22/lib -Wl,-hidden-lrecaulk -lobjc
   -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TEST_LIBRARY=OFF -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF \
   -DSDL_CAMERA=ON -DSDL_DIALOG=ON -DSDL_GPU=OFF -DSDL_METAL=OFF -DSDL_VULKAN=OFF \
   -DSDL_HIDAPI_LIBUSB=OFF >&2
-"$SC" --build "$BUILD" -- -j"$(sysctl -n hw.ncpu 2>/dev/null || echo 2)" >&2
+"$SC" --build "$BUILD" -- -j"${CMAKE_BUILD_PARALLEL_LEVEL:-$(sysctl -n hw.ncpu 2>/dev/null || echo 2)}" >&2
 "$SC" --install "$BUILD" >&2
 "$CLANG22/bin/llvm-install-name-tool" -id "$SDL3_INSTALL_NAME" "$OUT/lib/libSDL3.0.dylib"
 # spec: INGREDIENTS.md "Link notes" -- sdl2-compat is built against this SDL3 and installed beside it

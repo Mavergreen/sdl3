@@ -75,7 +75,10 @@ OpenGL vsync the driver's hardware swap interval while a window is on screen,
 which flips on the vblank instead of a few milliseconds after it (the late flip
 tears on some drivers, such as NVIDIA's web driver on 10.9); minimized, hidden
 or covered, the display link still paces the loop so it does not spin. It
-follows Wowfunhappy's SDL2 fix. The compatibility gate
+follows Wowfunhappy's SDL2 fix. The build exports `SOURCE_DATE_EPOCH` (Shipyard's
+`source-date-epoch.sh`, the commit time), which clang uses for `__DATE__` and
+`__TIME__`: sdl2-compat stamps both into its version string, so without it two
+builds of one commit differ. The compatibility gate
 audits the linked dylib before packaging. Release CI installs the exact package
 in a Mavericks VM, runs a Cocoa/CoreAudio/OpenGL/controller/tray smoke program
 against the installed absolute dylib, which also opens and cancels a file
