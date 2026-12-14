@@ -3,9 +3,12 @@
 set -eu
 HERE="$(cd "$(dirname "$0")" && pwd)"
 PY="$(command -v python3 || command -v python)" || { echo "no python" >&2; exit 77; }
-"$PY" - "$HERE/../.github/renovate.json" <<'PYEOF'
+"$PY" - "$HERE/../.github/renovate.json" "$(tr -d ' \t\n' < "$HERE/../UPSTREAM_VERSION")" <<'PYEOF'
 import json, re, sys
 cfg = json.load(open(sys.argv[1]))
+pinned = sys.argv[2]
+major, minor, patch = (int(x) for x in pinned.split("."))
+next_patch = "%d.%d.%d" % (major, minor, patch + 1)
 ms = [m for m in cfg.get("customManagers", []) if m.get("depNameTemplate") == "libsdl-org/SDL"]
 assert len(ms) == 1, "one libsdl-org/SDL manager"
 m = ms[0]
@@ -15,9 +18,9 @@ rx = re.compile(m["extractVersionTemplate"].replace("(?<", "(?P<"))
 def full(tag):
     r = rx.match(tag)
     return r and r.end() == len(tag) and r.group("version")
-for tag, ver in [("release-3.4.20", "3.4.20"), ("release-4.0.0", "4.0.0")]:
+for tag, ver in [("release-" + pinned, pinned), ("release-4.0.0", "4.0.0")]:
     assert full(tag) == ver, tag
-for tag in ["prerelease-3.4.21", "release-3.4.21-rc1", "release-3.4", "preview-4.0.0"]:
+for tag in ["prerelease-" + next_patch, "release-" + next_patch + "-rc1", "release-%d.%d" % (major, minor), "preview-4.0.0"]:
     assert not full(tag), tag
 rules = [r for r in cfg.get("packageRules", []) if "libsdl-org/SDL" in r.get("matchDepNames", [])]
 assert len(rules) == 1, "one SDL package rule"
