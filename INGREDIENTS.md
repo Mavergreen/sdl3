@@ -6,7 +6,7 @@
 | sdl2-compat source (SDL2's API over this SDL3) | `components/sdl2-compat/version`, official asset digest in `components/sdl2-compat/sha256` | stable `libsdl-org/sdl2-compat` GitHub releases; pins bot writes the digest | packaging-only release |
 | MacOSX10.9 SDK, CMake modules, compatibility and packaging guards | `Mavergreen/shipyard@v1` | GitHub Actions tag | follows Shipyard; no local pin moves |
 | clang22 toolchain and hidden `librecaulk.a` support | `components/clang22/version` | `Mavergreen/clang-22` releases | packaging-only release because shipped bytes can change |
-| Recaulk SDK view (`recaulk-materialize` and its recipes) | `components/recaulk/version` | `Mavergreen/recaulk` releases, through Shipyard's shared preset | packaging-only release; the view only renames, so shipped bytes stay the same |
+| Recaulk SDK view (`recaulk-materialize` and its recipes) and Objective-C providers (`librecaulk-objc.a`) | `components/recaulk/version` | `Mavergreen/recaulk` releases, through Shipyard's shared preset | packaging-only release because shipped bytes can change |
 | Sparkle 1 updater framework | Shipyard's verified framework fetcher | owned by Shipyard | follows Shipyard |
 
 ## Versioning
@@ -51,17 +51,30 @@ libraries.
 
 ## SDK view
 
-SDL's Cocoa sources use AppKit and Foundation names the 10.9 SDK lacks
+SDL's Apple-platform sources use names the 10.9 SDK lacks: AppKit's
 (`NSEventType*`, `NSWindowStyleMask*`, `NSControlStateValue*`, `NSAlertStyle*`,
-`NSArray<...>`, `NSMenuItem.enabled`, `NSEvent.enteringProximity`). They come
-from Recaulk, not from this repo's patch: `build/sdk-view.sh` runs the pinned
-Recaulk's `recaulk-materialize` over the pinned SDK with the recipes
-`appkit-event-v3`, `appkit-window-v6`, `appkit-cell-properties-v5`,
-`appkit-alert-style-v1`, `appkit-menuitem-v2` and `foundation-array-generics-v2`,
-and the Objective-C sources compile through its `-ivfsoverlay`. The recipes
-declare the newer names with 10.9's values, so the dylib is byte-identical to
-one built with the old per-repo defines. `SDL_cocoacompat.h` keeps only the names
-no Recaulk recipe declares yet; each goes when one does.
+`NSPointingDeviceType*`, `NSEventButtonMask*`, `NSEventSubtype*`,
+`NSPasteboardType`, `NSTouchTypeDirect`, `NSMenuItem.enabled`,
+`NSEvent.enteringProximity`, `NSWindow.contentLayoutRect`), Foundation's
+(`NSArray<...>`), CoreAudio's (`kAudioChannelLayoutTag_WAVE_6_1` and `_7_1`) and
+IOKit's (`kIOHIDTransport*Value`). They come from Recaulk, not from this repo's
+patch: `build/sdk-view.sh` runs the pinned Recaulk's `recaulk-materialize` over
+the pinned SDK with the recipes listed there, and the C and Objective-C sources
+compile through its `-ivfsoverlay`. The recipes declare the newer names with
+10.9's values, so code that uses only names compiles to the same instructions.
+
+Four Objective-C methods SDL calls are not on 10.9 at all:
+`+[NSTimer timerWithTimeInterval:repeats:block:]`, `-[NSStatusItem button]`,
+`-[NSApplication enumerateWindowsWithOptions:usingBlock:]` and
+`-[NSTouch type]`. Recaulk's providers add them when SDL3 loads, only where the
+running macOS lacks them. `build/build.sh` defines each group's
+`RECAULK_OBJC_PROVIDER_<group>` (`timer`, `status_item`, `application_windows`,
+`touch`), roots it with `-Wl,-u,___recaulk_objc_activate_<group>`, and links
+`librecaulk-objc.a` hidden, so no Recaulk symbol joins SDL3's ABI. The archive
+pins the dylib that links it, so the methods stay valid if a program unloads
+SDL3. The smoke test checks on the running Mac that all four methods exist.
+A name or method SDL needs that Recaulk lacks goes to Recaulk, not into this
+repo's patch.
 
 ## Build and runtime verification
 

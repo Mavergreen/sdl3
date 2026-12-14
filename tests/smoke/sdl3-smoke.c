@@ -121,6 +121,21 @@ int main(void)
     }
     SDL_PumpEvents();
     SDL_Delay(100);
+    // The AppKit methods SDL calls that 10.9 lacks, which Recaulk's providers add when SDL3 loads
+    static const struct { const char *cls, *sel; int meta; } methods[] = {
+        { "NSTimer", "timerWithTimeInterval:repeats:block:", 1 },
+        { "NSStatusItem", "button", 0 },
+        { "NSApplication", "enumerateWindowsWithOptions:usingBlock:", 0 },
+        { "NSTouch", "type", 0 },
+    };
+    for (size_t i = 0; i < SDL_arraysize(methods); i++) {
+        Class c = objc_getClass(methods[i].cls);
+        SEL s = sel_registerName(methods[i].sel);
+        if (!c || !(methods[i].meta ? class_getClassMethod(c, s) : class_getInstanceMethod(c, s))) {
+            fprintf(stderr, "FAIL %c[%s %s] is missing\n", methods[i].meta ? '+' : '-', methods[i].cls, methods[i].sel);
+            goto done;
+        }
+    }
     printf("PASS video=%s audio=%s renderer=%s OpenGL=3.2 tray=yes dialog=yes camera=%s audio_devices=%d joysticks=%d cameras=%d capture=%s\n",
            SDL_GetCurrentVideoDriver(), SDL_GetCurrentAudioDriver(),
            SDL_GetRendererName(renderer), SDL_GetCurrentCameraDriver(), audio_count, joystick_count, camera_count, captured);

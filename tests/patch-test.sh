@@ -10,9 +10,11 @@ SRC="$(MAVERICKS_ROOT="$ROOT" SDL_MODE=mavericks sh "$ROOT/build/fetch-sdl.sh")"
 MAVERICKS_ROOT="$ROOT"; export MAVERICKS_ROOT
 . "$ROOT/build/lib.sh"
 sh "$SHIPYARD/apply_patches.sh" "$SRC" "$ROOT/patches" >/dev/null
-a_file_exists "the patch adds the Cocoa old-SDK compatibility header" "$SRC/src/video/cocoa/SDL_cocoacompat.h"
-! grep -q 'NSEventType\|NSWindowStyleMask\|NSControlStateValue\|NSAlertStyle\|NSEventModifierFlag' "$SRC/src/video/cocoa/SDL_cocoacompat.h" \
-  || _a_fail "the compatibility header still defines names Recaulk's SDK view declares"
+[ ! -e "$SRC/src/video/cocoa/SDL_cocoacompat.h" ] \
+  || _a_fail "the patch still adds a Cocoa compatibility header; Recaulk's SDK view declares those names"
+! grep -q 'Cocoa_CreateTimer\|Cocoa_SetStatusItem\|kIOHIDTransportUSBValue "USB"\|kAudioChannelLayoutTag_WAVE_6_1 (' \
+  "$SRC/src/video/cocoa/SDL_cocoawindow.m" "$SRC/src/tray/cocoa/SDL_tray.m" "$SRC/src/hidapi/mac/hid.c" "$SRC/src/audio/coreaudio/SDL_coreaudio.m" \
+  || _a_fail "the patch still carries a back-fill that Recaulk provides"
 grep -q 'MAC_OS_X_VERSION_MAX_ALLOWED >= 101500' "$SRC/src/camera/coremedia/SDL_camera_coremedia.m" \
   || _a_fail "the camera patch did not guard the 10.15 device discovery"
 grep -q 'MAC_OS_X_VERSION_MAX_ALLOWED >= 110000' "$SRC/src/dialog/cocoa/SDL_cocoadialog.m" \

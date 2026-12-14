@@ -11,13 +11,21 @@ sh "$SHIPYARD/apply_patches.sh" "$SRC" "$MAVERICKS_ROOT/patches" >&2
 CLANG22="$(sh "$MAVERICKS_ROOT/build/fetch-clang22.sh")"
 SDK="$(sh "$SHIPYARD/fetch_sdk.sh")"
 VIEW="$(sh "$MAVERICKS_ROOT/build/sdk-view.sh" "$SDK")"
+RECAULK="$(sh "$MAVERICKS_ROOT/build/fetch-recaulk.sh")"
+# spec: INGREDIENTS.md "SDK view" -- the Objective-C methods 10.9 lacks come from Recaulk's providers, one gate and one root per group
+OBJC_GROUPS="timer status_item application_windows touch"
+PROVIDERS=""; ROOTS=""
+for g in $OBJC_GROUPS; do
+  PROVIDERS="$PROVIDERS -DRECAULK_OBJC_PROVIDER_$g"
+  ROOTS="$ROOTS -Wl,-u,___recaulk_objc_activate_$g"
+done
 SC="$(command -v shipyard-cmake || echo /usr/local/mavergreen/bin/shipyard-cmake)"
 SY="$(dirname "$SHIPYARD")"
 BUILD="$ROOT/build"
 OUT="$ROOT/out"
 rm -rf "$BUILD" "$OUT"
 COMMON="--no-default-config"
-LINK="--ld-path=$CLANG22/bin/ld64.lld -L$CLANG22/lib -Wl,-hidden-lrecaulk -lobjc -framework CoreFoundation -framework Security -framework CoreServices"
+LINK="--ld-path=$CLANG22/bin/ld64.lld -L$CLANG22/lib -Wl,-hidden-lrecaulk -Wl,-load_hidden,$RECAULK/lib/librecaulk-objc.a$ROOTS -lobjc -framework CoreFoundation -framework Security -framework CoreServices -framework Foundation -framework AppKit"
 "$SC" -S "$SRC" -B "$BUILD" -G Ninja \
   -DCMAKE_TOOLCHAIN_FILE="$SY/MavericksToolchain.cmake" \
   -DMavericksShipyard_DIR="$SY" \
@@ -33,8 +41,8 @@ LINK="--ld-path=$CLANG22/bin/ld64.lld -L$CLANG22/lib -Wl,-hidden-lrecaulk -lobjc
   -DCMAKE_C_COMPILER_RANLIB="$CLANG22/bin/llvm-ranlib" \
   -DCMAKE_OBJC_COMPILER="$CLANG22/bin/clang" \
   -DCMAKE_OBJC_COMPILER_TARGET=x86_64-apple-macos10.9 \
-  -DCMAKE_C_FLAGS="$COMMON" \
-  -DCMAKE_OBJC_FLAGS="$COMMON -ivfsoverlay $VIEW" \
+  -DCMAKE_C_FLAGS="$COMMON -ivfsoverlay $VIEW" \
+  -DCMAKE_OBJC_FLAGS="$COMMON -ivfsoverlay $VIEW$PROVIDERS" \
   -DCMAKE_SHARED_LINKER_FLAGS="$LINK" \
   -DCMAKE_EXE_LINKER_FLAGS="$LINK" \
   -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TEST_LIBRARY=OFF -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF \

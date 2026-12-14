@@ -1,0 +1,1 @@
+SDL3 works as before for programs that use it, and now takes the AppKit methods and names Mac OS X 10.9 lacks from Recaulk instead of from its own copies.
