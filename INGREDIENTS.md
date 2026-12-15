@@ -39,6 +39,12 @@ visibility. No Recaulk symbol becomes part of SDL3's public ABI. The
 pkg-config file is relocatable (`SDL_RELOCATABLE`), so it names no build path
 and works from the package or the standalone archive alike.
 
+SDL3 and sdl2-compat are linked with their installed paths as install names
+(`CMAKE_INSTALL_NAME_DIR`), not `@rpath`, and SDL's pkg-config rpath is off
+(`SDL_RPATH=OFF`). So a program built against an unpacked copy, through the
+CMake package or pkg-config, records the installed path and gains no rpath
+into wherever that copy was unpacked: a build-machine path in a shipped binary.
+
 sdl2-compat is SDL's own SDL2 API layer, which loads SDL3 at run time. It is
 built against this SDL3 and installed beside it as
 `/usr/local/mavergreen/sdl3/lib/libSDL2-2.0.0.dylib`, so SDL2 programs get this

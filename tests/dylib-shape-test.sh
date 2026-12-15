@@ -21,4 +21,11 @@ a_eq 0 "$(printf '%s\n' "$LOADS" | grep -c LC_BUILD_VERSION || true)" "the dylib
 a_eq "$SDL3_INSTALL_NAME" "$($OTOOL -D "$DYLIB" | tail -1)" "the dylib ID is the product path"
 BAD="$($OTOOL -L "$DYLIB" | tail -n +2 | awk '{print $1}' | grep -v -E "^($SDL3_INSTALL_NAME|/usr/lib/|/System/Library/Frameworks/)" || true)"
 a_eq "" "$BAD" "the dylib depends only on Mavericks system libraries"
+# spec: INGREDIENTS.md "Link notes" -- a consumer's build metadata names the installed path, so no consumer gains an rpath into wherever it unpacked SDL3
+a_eq "  IMPORTED_SONAME_RELEASE \"$SDL3_INSTALL_NAME\"" "$(grep IMPORTED_SONAME "$PREFIX/lib/cmake/SDL3/SDL3sharedTargets-release.cmake")" \
+  "SDL3's CMake package names the installed SDL3"
+a_eq "  IMPORTED_SONAME_RELEASE \"$SDL2_INSTALL_NAME\"" "$(grep IMPORTED_SONAME "$PREFIX/lib/cmake/SDL2/SDL2Targets-release.cmake")" \
+  "sdl2-compat's CMake package names the installed sdl2-compat"
+a_eq "" "$(grep -l -e '-rpath' "$PREFIX"/lib/pkgconfig/*.pc "$PREFIX/bin/sdl2-config" || true)" \
+  "no pkg-config file or sdl2-config adds an rpath"
 a_done

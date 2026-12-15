@@ -1,0 +1,1 @@
+Programs built against SDL3 or sdl2-compat no longer pick up an rpath to the build machine's copy of them.
