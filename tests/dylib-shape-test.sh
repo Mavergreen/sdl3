@@ -22,10 +22,15 @@ a_eq "$SDL3_INSTALL_NAME" "$($OTOOL -D "$DYLIB" | tail -1)" "the dylib ID is the
 BAD="$($OTOOL -L "$DYLIB" | tail -n +2 | awk '{print $1}' | grep -v -E "^($SDL3_INSTALL_NAME|/usr/lib/|/System/Library/Frameworks/)" || true)"
 a_eq "" "$BAD" "the dylib depends only on Mavericks system libraries"
 # spec: INGREDIENTS.md "Link notes" -- a consumer's build metadata names the installed path, so no consumer gains an rpath into wherever it unpacked SDL3
-a_eq "  IMPORTED_SONAME_RELEASE \"$SDL3_INSTALL_NAME\"" "$(grep IMPORTED_SONAME "$PREFIX/lib/cmake/SDL3/SDL3sharedTargets-release.cmake")" \
-  "SDL3's CMake package names the installed SDL3"
-a_eq "  IMPORTED_SONAME_RELEASE \"$SDL2_INSTALL_NAME\"" "$(grep IMPORTED_SONAME "$PREFIX/lib/cmake/SDL2/SDL2Targets-release.cmake")" \
-  "sdl2-compat's CMake package names the installed sdl2-compat"
+a_eq '  IMPORTED_SONAME_RELEASE "${_IMPORT_PREFIX}/lib/libSDL3.0.dylib"' "$(grep IMPORTED_SONAME "$PREFIX/lib/cmake/SDL3/SDL3sharedTargets-release.cmake")" \
+  "SDL3's CMake package names SDL3 where it is, not through @rpath"
+a_eq '  IMPORTED_SONAME_RELEASE "${_IMPORT_PREFIX}/lib/libSDL2-2.0.0.dylib"' "$(grep IMPORTED_SONAME "$PREFIX/lib/cmake/SDL2/SDL2Targets-release.cmake")" \
+  "sdl2-compat's CMake package names sdl2-compat where it is, not through @rpath"
+for pair in "SDL3/SDL3sharedTargets-release.cmake:libSDL3.0.dylib" "SDL2/SDL2Targets-release.cmake:libSDL2-2.0.0.dylib"; do
+  soname="$(sed -n 's/^ *IMPORTED_SONAME_RELEASE "\(.*\)"$/\1/p' "$PREFIX/lib/cmake/${pair%%:*}")"
+  a_eq "$(basename "$($OTOOL -D "$PREFIX/lib/${pair#*:}" | tail -1)")" "$(basename "$soname")" \
+    "the exported soname in ${pair%%:*} has the dylib's install-name basename"
+done
 a_eq "" "$(grep -l -e '-rpath' "$PREFIX"/lib/pkgconfig/*.pc "$PREFIX/bin/sdl2-config" || true)" \
   "no pkg-config file or sdl2-config adds an rpath"
 a_done

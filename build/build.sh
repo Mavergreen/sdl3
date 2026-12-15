@@ -33,7 +33,6 @@ LINK="--ld-path=$CLANG22/bin/ld64.lld -L$CLANG22/lib -Wl,-hidden-lrecaulk -Wl,-l
   -DCMAKE_INSTALL_PREFIX="$OUT" \
   -DSDL_RELOCATABLE=ON \
   -DSDL_RPATH=OFF \
-  -DCMAKE_INSTALL_NAME_DIR="$(dirname "$SDL3_INSTALL_NAME")" \
   -DCMAKE_OSX_ARCHITECTURES=x86_64 \
   -DCMAKE_OSX_DEPLOYMENT_TARGET=10.9 \
   -DCMAKE_OSX_SYSROOT="$SDK" \
@@ -52,6 +51,7 @@ LINK="--ld-path=$CLANG22/bin/ld64.lld -L$CLANG22/lib -Wl,-hidden-lrecaulk -Wl,-l
   -DSDL_HIDAPI_LIBUSB=OFF >&2
 "$SC" --build "$BUILD" -- -j"${CMAKE_BUILD_PARALLEL_LEVEL:-$(sysctl -n hw.ncpu 2>/dev/null || echo 2)}" >&2
 "$SC" --install "$BUILD" >&2
+"$CLANG22/bin/llvm-install-name-tool" -id "$SDL3_INSTALL_NAME" "$OUT/lib/libSDL3.0.dylib"
 # spec: INGREDIENTS.md "Link notes" -- sdl2-compat is built against this SDL3 and installed beside it
 S2C="$(sh "$MAVERICKS_ROOT/build/fetch-sdl2-compat.sh")"
 sh "$SHIPYARD/apply_patches.sh" "$S2C" "$MAVERICKS_ROOT/patches-sdl2-compat" >&2
@@ -63,7 +63,6 @@ rm -rf "$B2C"
   -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_INSTALL_PREFIX="$OUT" \
   -DCMAKE_PREFIX_PATH="$OUT" \
-  -DCMAKE_INSTALL_NAME_DIR="$(dirname "$SDL2_INSTALL_NAME")" \
   -DCMAKE_OSX_ARCHITECTURES=x86_64 \
   -DCMAKE_OSX_DEPLOYMENT_TARGET=10.9 \
   -DCMAKE_OSX_SYSROOT="$SDK" \
@@ -77,6 +76,13 @@ rm -rf "$B2C"
   -DSDL2COMPAT_TESTS=OFF -DSDL2COMPAT_STATIC=OFF -DSDL2COMPAT_X11=OFF >&2
 "$SC" --build "$B2C" >&2
 "$SC" --install "$B2C" >&2
+"$CLANG22/bin/llvm-install-name-tool" -id "$SDL2_INSTALL_NAME" "$OUT/lib/libSDL2-2.0.0.dylib"
+# spec: INGREDIENTS.md "Link notes" -- the CMake packages name the library where it was unpacked, never @rpath, so a consumer gains no rpath to the build machine
+for t in "$OUT/lib/cmake/SDL3/SDL3sharedTargets-release.cmake" "$OUT/lib/cmake/SDL2/SDL2Targets-release.cmake"; do
+  grep -q 'IMPORTED_SONAME_RELEASE "@rpath/' "$t" || { echo "build: $t has no @rpath soname to replace" >&2; exit 1; }
+  sed 's|IMPORTED_SONAME_RELEASE "@rpath/|IMPORTED_SONAME_RELEASE "${_IMPORT_PREFIX}/lib/|' "$t" > "$t.new"
+  mv "$t.new" "$t"
+done
 # spec: INGREDIENTS.md "Link notes" -- relocatable SDL2 metadata, and no static libraries
 rm -f "$OUT/lib/libSDL2main.a" "$OUT/lib/libSDL2_test.a" \
   "$OUT"/lib/cmake/SDL2/SDL2mainTargets*.cmake "$OUT"/lib/cmake/SDL2/SDL2_testTargets*.cmake

@@ -39,11 +39,16 @@ visibility. No Recaulk symbol becomes part of SDL3's public ABI. The
 pkg-config file is relocatable (`SDL_RELOCATABLE`), so it names no build path
 and works from the package or the standalone archive alike.
 
-SDL3 and sdl2-compat are linked with their installed paths as install names
-(`CMAKE_INSTALL_NAME_DIR`), not `@rpath`, and SDL's pkg-config rpath is off
-(`SDL_RPATH=OFF`). So a program built against an unpacked copy, through the
-CMake package or pkg-config, records the installed path and gains no rpath
-into wherever that copy was unpacked: a build-machine path in a shipped binary.
+A library's exported CMake soname says how the library is really loaded, so
+consumers inherit no rpath they don't use. SDL3 and sdl2-compat load by their
+absolute installed paths, but CMake exports them as `@rpath/...`, and CMake
+then gives every consumer an rpath to wherever it found them: a build-machine
+path in a shipped binary. So `build/build.sh` rewrites the exported sonames to
+`${_IMPORT_PREFIX}/lib/...`, which names no install prefix and keeps the
+standalone archive relocatable, and turns off SDL's pkg-config rpath
+(`SDL_RPATH=OFF`). A consumer still records the dylib's real install name.
+Away from the pkg prefix the exported soname is a placeholder, so
+`tests/dylib-shape-test.sh` holds its basename to the dylib's install name.
 
 sdl2-compat is SDL's own SDL2 API layer, which loads SDL3 at run time. It is
 built against this SDL3 and installed beside it as
